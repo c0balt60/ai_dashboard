@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -21,8 +23,9 @@ final _pingProvider = FutureProvider.autoDispose<Duration>(
   (ref) => ref.watch(backendProvider).ping(),
 );
 
-/// Home tab: connection status, headline stats, weekly throughput and what
-/// agents are doing right now, with a floating bar to prompt any agent.
+/// Home tab: agents that need the owner, connection status, what is running,
+/// stats, weekly throughput and recent projects, with a docked bar to prompt
+/// any agent.
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
 
@@ -64,11 +67,13 @@ class DashboardScreen extends ConsumerWidget {
         else
           SliverList.list(
             children: const [
-              _Padded(_ConnectionPill()),
+              _NeedsAttention(),
+              SizedBox(height: 12),
+              _Padded(GroupedBlock(children: [_ConnectionRow()])),
+              _ActiveAgents(),
               SizedBox(height: 12),
               _Padded(_StatsGrid()),
               _ChartAndActivity(),
-              _ActiveAgents(),
               _RecentProjects(),
             ],
           ),
@@ -89,9 +94,38 @@ class _Padded extends StatelessWidget {
   );
 }
 
-/// Pastel pill showing the PC link and its latest ping; tapping re-pings.
-class _ConnectionPill extends ConsumerWidget {
-  const _ConnectionPill();
+/// Agents with an open question, then those that failed. Takes no space when
+/// there are none.
+class _NeedsAttention extends ConsumerWidget {
+  const _NeedsAttention();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final agents = ref.watch(agentsProvider).value ?? const [];
+    final needy = [
+      ...agents.where((a) => a.status == AgentStatus.waiting),
+      ...agents.where((a) => a.status == AgentStatus.failed),
+    ];
+    if (needy.isEmpty) return const SizedBox.shrink();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionHeader('Needs attention', count: needy.length),
+        _Padded(
+          GroupedBlock(
+            grid: true,
+            children: [for (final a in needy) AgentTile(a)],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The PC link and its latest ping; tapping re-pings.
+class _ConnectionRow extends ConsumerWidget {
+  const _ConnectionRow();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -115,70 +149,63 @@ class _ConnectionPill extends ConsumerWidget {
       _ => ('Pinging…', colors.idle),
     };
     final linkVisual = link?.visual(context);
-    final title = 'Main PC · ${linkVisual?.label ?? 'Demo data'}';
+    final state = linkVisual?.label ?? 'Demo data';
     final color = link == null || link == ConnectionStatus.connected
         ? pingColor
         : linkVisual!.color;
-    const shape = StadiumBorder();
 
-    return Align(
-      alignment: AlignmentDirectional.centerStart,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 520),
-        child: Semantics(
-          button: true,
-          label: '$title. $pingLabel. Tap to ping again.',
-          excludeSemantics: true,
-          onTap: () => ref.invalidate(_pingProvider),
-          child: Material(
-            color: AppSurfaces.of(context).tint(color, theme.brightness),
-            shape: shape,
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              customBorder: shape,
-              onTap: ping.isLoading
-                  ? null
-                  : () => ref.invalidate(_pingProvider),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 48),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Row(
-                    children: [
-                      Icon(Icons.desktop_windows, size: 18, color: color),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          title,
-                          style: theme.textTheme.titleSmall,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+    return Semantics(
+      button: true,
+      label: 'Main PC · $state. $pingLabel. Tap to ping again.',
+      excludeSemantics: true,
+      onTap: () => ref.invalidate(_pingProvider),
+      child: InkWell(
+        onTap: ping.isLoading ? null : () => ref.invalidate(_pingProvider),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          child: Row(
+            children: [
+              Icon(Icons.desktop_windows, color: color),
+              const SizedBox(width: 16),
+              Expanded(
+                // The ping drops below the name when both don't fit.
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  children: [
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Main PC', style: theme.textTheme.titleMedium),
+                        Text(
+                          state,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        pingLabel,
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          color: color,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      SizedBox.square(
-                        dimension: 18,
-                        child: ping.isLoading
-                            ? const CircularProgressIndicator(strokeWidth: 2)
-                            : Icon(
-                                Icons.refresh,
-                                size: 18,
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                      ),
-                    ],
-                  ),
+                      ],
+                    ),
+                    Text(
+                      pingLabel,
+                      style: theme.textTheme.labelLarge?.copyWith(color: color),
+                    ),
+                  ],
                 ),
               ),
-            ),
+              const SizedBox(width: 12),
+              SizedBox.square(
+                dimension: 20,
+                child: ping.isLoading
+                    ? const CircularProgressIndicator(strokeWidth: 2)
+                    : Icon(
+                        Icons.refresh,
+                        size: 20,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+              ),
+            ],
           ),
         ),
       ),
@@ -196,7 +223,8 @@ class _StatsGrid extends ConsumerWidget {
     final rate = stats.testPassRate;
 
     return ResponsiveGrid(
-      minItemWidth: 150,
+      // One column at large text, so captions aren't cut off.
+      minItemWidth: math.max(150, MediaQuery.textScalerOf(context).scale(120)),
       maxColumns: 4,
       children: [
         StatTile(
@@ -248,7 +276,7 @@ class _ChartAndActivity extends StatelessWidget {
 
   static const _minColumnWidth = 420.0;
   static const _gap = 12.0;
-  static const _headerPadding = EdgeInsets.fromLTRB(0, 24, 0, 8);
+  static const _headerPadding = EdgeInsets.fromLTRB(20, 24, 0, 8);
 
   @override
   Widget build(BuildContext context) {
@@ -388,29 +416,16 @@ class _Bar extends StatelessWidget {
           decoration: BoxDecoration(
             color: highlighted
                 ? scheme.primary
-                : scheme.primary.withValues(alpha: count == 0 ? 0.12 : 0.28),
+                : scheme.surfaceContainerHighest,
             borderRadius: BorderRadius.circular(12),
           ),
         ),
         const SizedBox(height: 8),
-        Container(
-          width: 28,
-          height: 28,
-          alignment: Alignment.center,
-          decoration: highlighted
-              ? BoxDecoration(
-                  color: scheme.inverseSurface,
-                  shape: BoxShape.circle,
-                )
-              : null,
-          child: Text(
-            day,
-            style: theme.textTheme.labelMedium?.copyWith(
-              color: highlighted
-                  ? scheme.onInverseSurface
-                  : scheme.onSurfaceVariant,
-              fontWeight: highlighted ? FontWeight.w700 : null,
-            ),
+        Text(
+          day,
+          style: theme.textTheme.labelMedium?.copyWith(
+            color: highlighted ? scheme.primary : scheme.onSurfaceVariant,
+            fontWeight: highlighted ? FontWeight.w700 : null,
           ),
         ),
       ],
@@ -424,10 +439,7 @@ class _ActiveAgents extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final agents = ref.watch(agentsProvider).value ?? const [];
-    final busy = [
-      ...agents.where((a) => a.status == AgentStatus.running),
-      ...agents.where((a) => a.status == AgentStatus.waiting),
-    ];
+    final busy = agents.where((a) => a.status == AgentStatus.running).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -479,7 +491,10 @@ class _RecentProjects extends ConsumerWidget {
           )
         else
           _Padded(
-            ResponsiveGrid(children: [for (final p in recent) ProjectTile(p)]),
+            GroupedBlock(
+              grid: true,
+              children: [for (final p in recent) ProjectTile(p)],
+            ),
           ),
       ],
     );
@@ -505,19 +520,11 @@ class _RecentActivity extends ConsumerWidget {
             message: 'Nothing has happened yet.',
           )
         else
-          Card(
-            clipBehavior: Clip.antiAlias,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Column(
-                children: [
-                  for (final (i, item) in activity.indexed) ...[
-                    if (i > 0) const Divider(height: 1, indent: 56),
-                    _ActivityRow(project: item.project, entry: item.entry),
-                  ],
-                ],
-              ),
-            ),
+          GroupedBlock(
+            children: [
+              for (final item in activity)
+                _ActivityRow(project: item.project, entry: item.entry),
+            ],
           ),
       ],
     );
@@ -534,11 +541,7 @@ class _ActivityRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final visual = entry.level.visual(context);
-    final muted = theme.textTheme.labelSmall?.copyWith(
-      color: theme.colorScheme.onSurfaceVariant,
-    );
     return ListTile(
-      dense: true,
       onTap: () => context.push(AppRoutes.project(project.id)),
       leading: Icon(
         visual.icon,
@@ -547,14 +550,20 @@ class _ActivityRow extends StatelessWidget {
         semanticLabel: visual.label,
       ),
       minLeadingWidth: 24,
-      title: Text(entry.message, maxLines: 2, overflow: TextOverflow.ellipsis),
-      subtitle: Text(project.name, overflow: TextOverflow.ellipsis),
-      trailing: Text(timeAgo(entry.at), style: muted),
+      title: Text(entry.message, maxLines: 3, overflow: TextOverflow.ellipsis),
+      subtitle: Text(
+        '${project.name} · ${timeAgo(entry.at)}',
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+      ),
     );
   }
 }
 
-/// Floating "Ask an agent…" bar that opens a full chat with
+/// Docked "Ask an agent…" bar that opens a full chat with
 /// [defaultChatAgentProvider]'s agent.
 class _PromptBar extends ConsumerWidget {
   const _PromptBar();
@@ -575,35 +584,41 @@ class _PromptBar extends ConsumerWidget {
       context.push(AppRoutes.agent(agent.id));
     }
 
-    return Semantics(
-      button: true,
-      label: 'Ask an agent',
-      excludeSemantics: true,
-      onTap: open,
-      child: PromptBarFrame(
-        onTap: open,
-        child: Row(
-          children: [
-            const AiOrb(size: 32),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                'Ask an agent…',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                  fontWeight: FontWeight.normal,
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: ContentWidth(
+        maxWidth: 720,
+        child: Semantics(
+          button: true,
+          label: 'Ask an agent',
+          excludeSemantics: true,
+          onTap: open,
+          child: PromptBarFrame(
+            onTap: open,
+            child: Row(
+              children: [
+                const AiOrb(size: 32),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Ask an agent…',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.normal,
+                    ),
+                  ),
                 ),
-              ),
+                const SizedBox(width: 8),
+                IconButton.filled(
+                  tooltip: 'Ask an agent',
+                  onPressed: open,
+                  icon: const Icon(Icons.arrow_upward),
+                ),
+              ],
             ),
-            const SizedBox(width: 8),
-            IconButton.filled(
-              tooltip: 'Ask an agent',
-              onPressed: open,
-              icon: const Icon(Icons.arrow_upward),
-            ),
-          ],
+          ),
         ),
       ),
     );

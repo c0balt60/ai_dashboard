@@ -11,13 +11,12 @@ import '../../providers/settings_provider.dart';
 import '../../widgets/common.dart';
 import '../../widgets/layout.dart';
 import '../../widgets/page.dart';
-import '../../widgets/status/status_dot.dart';
 import '../../widgets/status/status_visuals.dart';
 import 'push_settings.dart';
 
 /// Settings tab: PC connection, simulation, appearance and (on Android)
-/// notifications, each grouped in its own rounded card. Wide screens split
-/// the cards into two independent columns.
+/// notifications, each a section of grouped blocks. Wide screens split the
+/// sections into two independent columns.
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
 
@@ -106,14 +105,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
     final settings = ref.watch(settingsProvider);
     final notifier = ref.read(settingsProvider.notifier);
-    final muted = theme.textTheme.bodySmall?.copyWith(
-      color: scheme.onSurfaceVariant,
-    );
-
     final isServer = settings.connectionMode == ConnectionMode.server;
     final link = ref.watch(connectionStatusProvider).value?.visual(context);
     final testButton = FilledButton.tonalIcon(
@@ -129,215 +122,154 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
     final server = _SettingsSection(
       title: 'Server',
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SegmentedButton<ConnectionMode>(
-              showSelectedIcon: false,
-              segments: const [
-                ButtonSegment(
-                  value: ConnectionMode.mock,
-                  icon: Icon(Icons.science_outlined),
-                  label: Text('Demo data'),
-                ),
-                ButtonSegment(
-                  value: ConnectionMode.server,
-                  icon: Icon(Icons.computer),
-                  label: Text('My PC'),
-                ),
-              ],
-              selected: {settings.connectionMode},
-              onSelectionChanged: (modes) => _setMode(modes.first),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: _urlController,
-              keyboardType: TextInputType.url,
-              autocorrect: false,
-              textInputAction: TextInputAction.next,
-              decoration: InputDecoration(
-                labelText: 'PC URL',
-                hintText: 'https://my-pc.tailnet.ts.net',
-                prefixIcon: const Icon(Icons.dns_outlined),
-                errorText: _urlError,
+      children: [
+        RadioGroup<ConnectionMode>(
+          groupValue: settings.connectionMode,
+          onChanged: (mode) => _setMode(mode!),
+          child: const GroupedBlock(
+            children: [
+              RadioListTile(
+                value: ConnectionMode.mock,
+                title: Text('Demo data'),
+                subtitle: Text('Built-in examples, no PC needed'),
               ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _tokenController,
-              obscureText: !_showToken,
-              autocorrect: false,
-              enableSuggestions: false,
-              textInputAction: TextInputAction.done,
-              decoration: InputDecoration(
-                labelText: 'Access token',
-                prefixIcon: const Icon(Icons.key),
-                suffixIcon: IconButton(
-                  tooltip: _showToken ? 'Hide token' : 'Show token',
-                  icon: Icon(
-                    _showToken ? Icons.visibility_off : Icons.visibility,
-                  ),
-                  onPressed: () => setState(() => _showToken = !_showToken),
+              RadioListTile(
+                value: ConnectionMode.server,
+                title: Text('My PC'),
+                subtitle: Text(
+                  'The agents on your computer. Run the server there and '
+                  'reach it through Tailscale.',
                 ),
-              ),
-              onSubmitted: (_) => _saveAndConnect(),
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                FilledButton.icon(
-                  onPressed: _saveAndConnect,
-                  icon: const Icon(Icons.save_outlined),
-                  label: const Text('Save'),
-                ),
-                testButton,
-              ],
-            ),
-            if (isServer && link != null) ...[
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  StatusDot(link),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      link.label,
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        color: link.color,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
               ),
             ],
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: scheme.secondaryContainer,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+          ),
+        ),
+        const SizedBox(height: 12),
+        GroupedBlock(
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Icon(
-                    Icons.info_outline,
-                    size: 20,
-                    color: scheme.onSecondaryContainer,
+                  TextField(
+                    controller: _urlController,
+                    keyboardType: TextInputType.url,
+                    autocorrect: false,
+                    textInputAction: TextInputAction.next,
+                    decoration: InputDecoration(
+                      labelText: 'PC URL',
+                      hintText: 'https://my-pc.tailnet.ts.net',
+                      errorText: _urlError,
+                      errorMaxLines: 3,
+                      hintMaxLines: 2,
+                    ),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      isServer
-                          ? 'Run the server on your PC and reach it through '
-                                'Tailscale. The token is the one in the '
-                                "server's config.json."
-                          : 'Showing built-in demo data. Choose My PC to '
-                                'connect to the agents on your computer.',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: scheme.onSecondaryContainer,
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _tokenController,
+                    obscureText: !_showToken,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    textInputAction: TextInputAction.done,
+                    decoration: InputDecoration(
+                      labelText: 'Access token',
+                      helperText: "The token in the server's config.json",
+                      helperMaxLines: 3,
+                      suffixIcon: IconButton(
+                        tooltip: _showToken ? 'Hide token' : 'Show token',
+                        icon: Icon(
+                          _showToken ? Icons.visibility_off : Icons.visibility,
+                        ),
+                        onPressed: () =>
+                            setState(() => _showToken = !_showToken),
                       ),
                     ),
+                    onSubmitted: (_) => _saveAndConnect(),
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      FilledButton.icon(
+                        onPressed: _saveAndConnect,
+                        icon: const Icon(Icons.save_outlined),
+                        label: const Text('Save'),
+                      ),
+                      testButton,
+                    ],
                   ),
                 ],
               ),
             ),
+            if (isServer && link != null)
+              ListTile(
+                leading: Icon(link.icon, color: link.color),
+                title: const Text('Connection status'),
+                subtitle: Text(link.label),
+              ),
           ],
         ),
-      ),
+      ],
     );
 
     final simulation = _SettingsSection(
       title: 'Simulation',
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: SwitchListTile(
-          secondary: const Icon(Icons.auto_mode),
-          title: const Text('Simulate live activity'),
-          subtitle: const Text(
-            'Mock agents make progress and finish or fail tasks on their own',
-          ),
-          value: settings.simulate,
-          onChanged: notifier.setSimulate,
+      children: [
+        GroupedBlock(
+          children: [
+            SwitchListTile(
+              title: const Text('Simulate live activity'),
+              subtitle: const Text(
+                'Mock agents make progress and finish or fail tasks on their '
+                'own',
+              ),
+              value: settings.simulate,
+              onChanged: notifier.setSimulate,
+            ),
+          ],
         ),
-      ),
+      ],
     );
 
     final appearance = _SettingsSection(
       title: 'Appearance',
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SegmentedButton<ThemeMode>(
-              showSelectedIcon: false,
-              segments: const [
-                ButtonSegment(
-                  value: ThemeMode.system,
-                  icon: Icon(Icons.brightness_auto),
-                  label: Text('System'),
-                ),
-                ButtonSegment(
-                  value: ThemeMode.light,
-                  icon: Icon(Icons.light_mode),
-                  label: Text('Light'),
-                ),
-                ButtonSegment(
-                  value: ThemeMode.dark,
-                  icon: Icon(Icons.dark_mode),
-                  label: Text('Dark'),
-                ),
-              ],
-              selected: {settings.themeMode},
-              onSelectionChanged: (modes) => notifier.setThemeMode(modes.first),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(
-                  Icons.dark_mode_outlined,
-                  size: 16,
-                  color: scheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'The sun/moon button in each page header switches '
-                    'between light and dark quickly.',
-                    style: muted,
-                  ),
-                ),
-              ],
-            ),
-          ],
+      children: [
+        RadioGroup<ThemeMode>(
+          groupValue: settings.themeMode,
+          onChanged: (mode) => notifier.setThemeMode(mode!),
+          child: const GroupedBlock(
+            children: [
+              RadioListTile(
+                value: ThemeMode.system,
+                title: Text('System default'),
+              ),
+              RadioListTile(value: ThemeMode.light, title: Text('Light')),
+              RadioListTile(value: ThemeMode.dark, title: Text('Dark')),
+            ],
+          ),
         ),
-      ),
+      ],
     );
 
     const notifications = _SettingsSection(
       title: 'Notifications',
-      child: PushSettings(),
+      children: [PushSettings()],
     );
 
     const about = _SettingsSection(
       title: 'About',
-      child: Padding(
-        padding: EdgeInsets.symmetric(vertical: 8),
-        child: ListTile(
-          leading: Icon(Icons.smart_toy_outlined),
-          title: Text(_appName),
-          subtitle: Text('Version $appVersion (build $appBuildNumber)'),
+      children: [
+        GroupedBlock(
+          children: [
+            ListTile(
+              title: Text(_appName),
+              subtitle: Text('Version $appVersion (build $appBuildNumber)'),
+            ),
+          ],
         ),
-      ),
+      ],
     );
 
     return AppPage(
@@ -396,20 +328,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 }
 
-/// A bold section title above a rounded card holding the section's controls.
+/// A section header above the section's blocks.
 class _SettingsSection extends StatelessWidget {
-  const _SettingsSection({required this.title, required this.child});
+  const _SettingsSection({required this.title, required this.children});
 
   final String title;
-  final Widget child;
+  final List<Widget> children;
 
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SectionHeader(title, padding: const EdgeInsets.fromLTRB(4, 24, 4, 8)),
-        Card(child: child),
+        SectionHeader(title, padding: const EdgeInsets.fromLTRB(20, 24, 4, 8)),
+        ...children,
       ],
     );
   }
