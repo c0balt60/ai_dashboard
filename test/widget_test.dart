@@ -167,8 +167,8 @@ void main() {
     final container = ProviderScope.containerOf(
       tester.element(find.byType(App)),
     );
-    Future<void> pickAgent(String name) async {
-      await tester.tap(find.byTooltip('Choose agent'));
+    Future<void> pick(String what, String name) async {
+      await tester.tap(find.byTooltip('Choose $what'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       await tester.tap(
@@ -189,7 +189,7 @@ void main() {
     }
 
     // Busy, so the prompt stays in the composer.
-    await pickAgent('Codex');
+    await pick('agent', 'Codex');
     final before = container.read(sessionsProvider).length;
     Object? error;
     await runZonedGuarded(() => send('Tidy the footer'), (e, _) => error = e);
@@ -198,7 +198,9 @@ void main() {
     expect(find.text('Tidy the footer'), findsOneWidget);
     expect(container.read(sessionsProvider), hasLength(before));
 
-    await pickAgent('Codex #2');
+    await pick('agent', 'Codex #2');
+    expect(find.text('portfolio-site'), findsOneWidget);
+    await pick('project', 'No project');
     await send('Tidy the footer');
 
     expect(find.byType(AgentChatScreen), findsOneWidget);
@@ -206,8 +208,29 @@ void main() {
         .read(sessionsProvider)
         .singleWhere((s) => s.chat.title == 'Tidy the footer');
     expect(session.agent.name, 'Codex #2');
-    expect(session.project?.name, 'portfolio-site');
+    expect(session.project, isNull);
     expect(session.needsYou, isTrue);
+
+    // The next session starts from the defaults again.
+    container.read(routerProvider).pop();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('No project'), findsNothing);
+  });
+
+  testWidgets('a chat only shows the status of its own work', (tester) async {
+    await _pumpApp(tester, physicalSize: const Size(1080, 2340), pixelRatio: 3);
+    final router = ProviderScope.containerOf(tester.element(find.byType(App)))
+        .read(routerProvider);
+    router.push(AppRoutes.agent('a1', chatId: 'c5'));
+    await _pumpChat(tester);
+    expect(find.byTooltip('Stop agent'), findsNothing);
+    expect(find.textContaining('Running'), findsNothing);
+    expect(find.text('Claude #1 is working in another chat'), findsOneWidget);
+
+    router.pushReplacement(AppRoutes.agent('a1', chatId: 'c1'));
+    await _pumpChat(tester);
+    expect(find.byTooltip('Stop agent'), findsOneWidget);
   });
 
   testWidgets('home lists what needs the owner first and searches', (

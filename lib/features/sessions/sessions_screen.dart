@@ -98,7 +98,14 @@ class _SessionsScreenState extends ConsumerState<SessionsScreen> {
     // An agent that stopped to ask something is still in the middle of a turn.
     if (ref.read(chatProvider(agent.activeChatId ?? '')) case final asking?
         when agent.status == AgentStatus.waiting) {
-      final messages = await backend.watchMessages(asking.id).first;
+      final messages = await backend
+          .watchMessages(asking.id)
+          .first
+          .timeout(
+            const Duration(seconds: 8),
+            onTimeout: () =>
+                throw BackendException('Your PC is not answering. Try again.'),
+          );
       if (messages.lastOrNull?.isOpenQuestion ?? false) {
         throw BackendException(
           '${agent.name} is waiting for your answer in "${_title(asking)}". '
@@ -113,7 +120,14 @@ class _SessionsScreenState extends ConsumerState<SessionsScreen> {
     }
     // The composer gives the text and files back when this fails.
     await sending;
-    _pinned = null;
+    if (!mounted) return;
+    // The picked agent is busy now, so the next session starts from defaults.
+    setState(() {
+      _pinned = null;
+      _pickedAgent = null;
+      _projectPicked = false;
+      _pickedProject = null;
+    });
   }
 
   Future<void> _chooseAgent(String? current) => _showList(

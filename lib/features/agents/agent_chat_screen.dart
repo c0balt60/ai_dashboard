@@ -240,7 +240,14 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> {
       null || AgentChat(isDefault: true) => 'General',
       final c => c.displayTitle,
     };
-    final status = agent.status.visual(context);
+    // The agent's status only counts here while this is the chat it is about.
+    final sessions = ref.watch(sessionsProvider);
+    final chatStatus =
+        sessions.where((s) => s.chat.id == chatId).firstOrNull?.status ??
+        AgentStatus.idle;
+    final running = chatStatus == AgentStatus.running;
+    final busyElsewhere = agent.status == AgentStatus.running && !running;
+    final status = chatStatus.visual(context);
     final messagesAsync = chatId == null
         ? const AsyncValue<List<ChatMessage>>.data([])
         : ref.watch(messagesProvider(chatId));
@@ -358,7 +365,7 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> {
           ? _Greeting(agent: agent, project: project, onSend: _send)
           : _MessageList(
               key: ValueKey(chatId),
-              running: agent.status == AgentStatus.running,
+              running: running,
               chatId: chatId!,
               messages: messages,
               controller: _scroll,
@@ -394,14 +401,14 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> {
     final composer = Composer(
       hint: openQuestion
           ? 'Or answer in your own words…'
+          : busyElsewhere
+          ? '${agent.name} is working in another chat'
           : project == null
           ? 'Ask ${agent.name} anything…'
           : 'Ask ${agent.name} about ${project.name}…',
       commands: options?.commands ?? const [],
       onSend: (text, files) => _send(text, files: files),
-      onStop: agent.status == AgentStatus.running
-          ? () => _onAction(_ChatAction.stop, agent, chat)
-          : null,
+      onStop: running ? () => _onAction(_ChatAction.stop, agent, chat) : null,
       quickPrompts: quickPrompts
           ? const [
               'Continue',
