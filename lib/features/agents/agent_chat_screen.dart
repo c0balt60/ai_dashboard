@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
@@ -1030,13 +1031,89 @@ class _MessageListState extends State<_MessageList> {
     _seen = {for (final m in widget.messages) m.id};
   }
 
+  final _sliver = GlobalKey();
+  late final _physics = _KeepPlacePhysics(_adjustOffset);
+
+  /// While scrolled up, the message being read and how far the scroll offset
+  /// is past its bottom edge. Set just before the list changes.
+  ({String id, double gap})? _place;
+
+  static bool _isTyping(_MessageList list) =>
+      list.running &&
+      list.messages.isNotEmpty &&
+      list.messages.last.role == MessageRole.user;
+
+  RenderSliverMultiBoxAdaptor? get _list =>
+      _sliver.currentContext?.findRenderObject()
+          as RenderSliverMultiBoxAdaptor?;
+
+  @override
+  void didUpdateWidget(_MessageList oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _place = _findPlace(oldWidget);
+    if (_place == null) return;
+    // Only this frame's change may move the offset, not a later resize.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _place = null);
+  }
+
+  ({String id, double gap})? _findPlace(_MessageList shown) {
+    final controller = widget.controller;
+    final list = _list;
+    if (list == null || controller.positions.length != 1) return null;
+    final offset = controller.offset;
+    // At the bottom the list sticks to the newest message.
+    if (offset <= 24) return null;
+    ({String id, double gap})? place;
+    for (
+      var child = list.firstChild;
+      child != null;
+      child = list.childAfter(child)
+    ) {
+      final index =
+          shown.messages.length -
+          1 -
+          (list.indexOf(child) - (_isTyping(shown) ? 1 : 0));
+      final bottom = list.childScrollOffset(child);
+      if (bottom == null || index < 0 || index >= shown.messages.length) {
+        continue;
+      }
+      place = (id: shown.messages[index].id, gap: offset - bottom);
+      // The first one whose bottom edge shows; one below it may still grow.
+      if (bottom >= offset) break;
+    }
+    return place;
+  }
+
+  /// The offset that keeps [_place] where it was, now that the list is laid
+  /// out again. A long new message can leave it outside the laid out part;
+  /// then this moves to the end of that part, which lays out further.
+  double _adjustOffset(double offset) {
+    final place = _place;
+    final list = _list;
+    if (place == null || list == null) return offset;
+    final at = widget.messages.indexWhere((m) => m.id == place.id);
+    if (at < 0) return offset;
+    final index = widget.messages.length - 1 - at + (_isTyping(widget) ? 1 : 0);
+    for (
+      var child = list.firstChild;
+      child != null;
+      child = list.childAfter(child)
+    ) {
+      final bottom = list.childScrollOffset(child);
+      if (bottom == null) continue;
+      if (list.indexOf(child) == index) return bottom + place.gap;
+    }
+    final laidOut = list.constraints;
+    return math.max(
+      offset,
+      laidOut.scrollOffset + laidOut.cacheOrigin + list.geometry!.cacheExtent,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final messages = widget.messages;
-    final typing =
-        widget.running &&
-        messages.isNotEmpty &&
-        messages.last.role == MessageRole.user;
+    final typing = _isTyping(widget);
     // The list is reversed so it sticks to the newest message; index 0 is the
     // bottom of the screen (the typing indicator, when shown).
     final offset = typing ? 1 : 0;
@@ -1045,40 +1122,48 @@ class _MessageListState extends State<_MessageList> {
     return Stack(
       children: [
         Positioned.fill(
-          child: ListView.builder(
+          child: CustomScrollView(
             controller: widget.controller,
+            physics: _physics,
             reverse: true,
-            padding: const EdgeInsets.only(top: 12, bottom: 8),
-            itemCount: messages.length + offset,
-            findChildIndexCallback: (key) {
-              if (key == _typingKey) return typing ? 0 : null;
-              final index = positions[(key as ValueKey<String>).value];
-              return index == null
-                  ? null
-                  : messages.length - 1 - index + offset;
-            },
-            itemBuilder: (context, i) {
-              if (typing && i == 0) {
-                return const _TypingIndicator(key: _typingKey);
-              }
-              final index = messages.length - 1 - (i - offset);
-              final message = messages[index];
-              final older = index > 0 ? messages[index - 1] : null;
-              return _Entrance(
-                key: ValueKey(message.id),
-                animate: _seen.add(message.id),
-                child: _MessageItem(
-                  chatId: widget.chatId,
-                  message: message,
-                  live: index == messages.length - 1 && widget.running,
-                  gap:
-                      older != null &&
-                          _sideOf(older.role) == _sideOf(message.role)
-                      ? 8
-                      : 20,
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.only(top: 12, bottom: 8),
+                sliver: SliverList.builder(
+                  key: _sliver,
+                  itemCount: messages.length + offset,
+                  findChildIndexCallback: (key) {
+                    if (key == _typingKey) return typing ? 0 : null;
+                    final index = positions[(key as ValueKey<String>).value];
+                    return index == null
+                        ? null
+                        : messages.length - 1 - index + offset;
+                  },
+                  itemBuilder: (context, i) {
+                    if (typing && i == 0) {
+                      return const _TypingIndicator(key: _typingKey);
+                    }
+                    final index = messages.length - 1 - (i - offset);
+                    final message = messages[index];
+                    final older = index > 0 ? messages[index - 1] : null;
+                    return _Entrance(
+                      key: ValueKey(message.id),
+                      animate: _seen.add(message.id),
+                      child: _MessageItem(
+                        chatId: widget.chatId,
+                        message: message,
+                        live: index == messages.length - 1 && widget.running,
+                        gap:
+                            older != null &&
+                                _sideOf(older.role) == _sideOf(message.role)
+                            ? 8
+                            : 20,
+                      ),
+                    );
+                  },
                 ),
-              );
-            },
+              ),
+            ],
           ),
         ),
         Positioned(
@@ -1090,6 +1175,33 @@ class _MessageListState extends State<_MessageList> {
       ],
     );
   }
+}
+
+/// Lets the message list correct its offset while it is being laid out, so
+/// messages arriving below don't move what the owner is reading.
+class _KeepPlacePhysics extends ScrollPhysics {
+  const _KeepPlacePhysics(this.adjust, {super.parent});
+
+  final double Function(double offset) adjust;
+
+  @override
+  _KeepPlacePhysics applyTo(ScrollPhysics? ancestor) =>
+      _KeepPlacePhysics(adjust, parent: buildParent(ancestor));
+
+  @override
+  double adjustPositionForNewDimensions({
+    required ScrollMetrics oldPosition,
+    required ScrollMetrics newPosition,
+    required bool isScrolling,
+    required double velocity,
+  }) => adjust(
+    super.adjustPositionForNewDimensions(
+      oldPosition: oldPosition,
+      newPosition: newPosition,
+      isScrolling: isScrolling,
+      velocity: velocity,
+    ),
+  );
 }
 
 /// A button back to the newest message once scrolled well away from it. Only
