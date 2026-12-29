@@ -19,7 +19,7 @@ import '../../widgets/status/status_badge.dart';
 import '../../widgets/status/status_visuals.dart';
 import '../../widgets/task_tile.dart';
 
-const _headerPadding = EdgeInsets.fromLTRB(20, 20, 0, 8);
+const _headerPadding = EdgeInsets.fromLTRB(8, 20, 0, 8);
 
 /// Full-screen view of one project: its agents and tasks, test runs and
 /// history.
@@ -207,21 +207,27 @@ class _ProjectHeader extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            project.path,
-            maxLines: 4,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.bodySmall?.copyWith(
-              fontFamily: 'monospace',
-              color: theme.colorScheme.onSurfaceVariant,
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Text(
+              project.path,
+              maxLines: 4,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall?.copyWith(
+                fontFamily: 'monospace',
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
           ),
           const SizedBox(height: 8),
-          Text(
-            'Branch ${project.branch} · Active '
-            '${timeAgo(project.lastActivity)}',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Text(
+              'Branch ${project.branch} · Active '
+              '${timeAgo(project.lastActivity)}',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
           ),
           const SizedBox(height: 12),
@@ -393,7 +399,7 @@ class _CurrentTaskRow extends ConsumerWidget {
               AppRoutes.agent(agent.id, projectId: task.projectId),
             ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -524,7 +530,7 @@ class _TestRunRow extends StatelessWidget {
       key: PageStorageKey('test-run-${run.id}'),
       shape: const Border(),
       collapsedShape: const Border(),
-      tilePadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+      tilePadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       leading: run.status == TestStatus.running
           ? SizedBox.square(
               dimension: 22,

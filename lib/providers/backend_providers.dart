@@ -80,6 +80,60 @@ final latestChatProvider =
           .firstOrNull;
     });
 
+/// A chat as the sessions list shows it. [status] is the agent's while this is
+/// the chat it last worked in, otherwise [AgentStatus.idle].
+typedef Session = ({
+  AgentChat chat,
+  Agent agent,
+  Project? project,
+  AgentStatus status,
+});
+
+extension SessionState on Session {
+  /// Whether the owner has to answer, reply or look at a failure.
+  bool get needsYou =>
+      status == AgentStatus.waiting || status == AgentStatus.failed;
+}
+
+/// Every agent's chats, most recently active first, without the general chats
+/// that were never used.
+final sessionsProvider = Provider<List<Session>>((ref) {
+  final agents = {
+    for (final a in ref.watch(agentsProvider).value ?? const <Agent>[]) a.id: a,
+  };
+  final projects = {
+    for (final p in ref.watch(projectsProvider).value ?? const <Project>[])
+      p.id: p,
+  };
+  final chats = ref.watch(chatsProvider).value ?? const <AgentChat>[];
+  final activeChats = <String, String>{};
+  for (final c in chats) {
+    activeChats.putIfAbsent(c.agentId, () => c.id);
+  }
+  // An older server doesn't say, so the latest chat stands in; so it does
+  // when the active chat was deleted.
+  for (final a in agents.values) {
+    if (a.activeChatId case final id? when chats.any((c) => c.id == id)) {
+      activeChats[a.id] = id;
+    }
+  }
+  return [
+    for (final c in chats)
+      if (agents[c.agentId] case final agent?)
+        if (!c.isDefault ||
+            c.updatedAt.isAfter(c.createdAt) ||
+            agent.activeChatId == c.id)
+          (
+            chat: c,
+            agent: agent,
+            project: projects[c.projectId],
+            status: activeChats[c.agentId] == c.id
+                ? agent.status
+                : AgentStatus.idle,
+          ),
+  ];
+});
+
 final messagesProvider = StreamProvider.family<List<ChatMessage>, String>(
   (ref, chatId) => ref.watch(backendProvider).watchMessages(chatId),
 );

@@ -1,6 +1,6 @@
-/// App navigation: the shell's destinations (four tabs plus Settings, each with
-/// its own back stack) and full-screen routes for a project, an agent chat, a new task and a to-do
-/// list, pushed on the root navigator so they cover the tab bar.
+/// App navigation: the shell's destinations, each with its own back stack, and
+/// full-screen routes for a project, an agent chat, a new task and a to-do
+/// list, pushed on the root navigator so they cover the shell.
 library;
 
 import 'package:flutter/material.dart';
@@ -13,6 +13,7 @@ import '../features/agents/agents_screen.dart';
 import '../features/dashboard/dashboard_screen.dart';
 import '../features/projects/project_dashboard_screen.dart';
 import '../features/projects/projects_screen.dart';
+import '../features/sessions/sessions_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/tasks/new_task_screen.dart';
 import '../features/tasks/tasks_screen.dart';
@@ -20,6 +21,9 @@ import '../features/todos/todo_list_screen.dart';
 import 'shell_scaffold.dart';
 
 abstract final class AppRoutes {
+  static const sessions = '/sessions';
+
+  /// Shown as "Overview".
   static const dashboard = '/dashboard';
   static const projects = '/projects';
   static const agents = '/agents';
@@ -59,15 +63,16 @@ abstract final class AppRoutes {
 
 final routerProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
-    initialLocation: AppRoutes.dashboard,
+    initialLocation: AppRoutes.sessions,
     routes: [
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => ShellScaffold(shell: shell),
         branches: [
-          _tab(AppRoutes.dashboard, const DashboardScreen()),
+          _tab(AppRoutes.sessions, const SessionsScreen()),
           _tab(AppRoutes.projects, const ProjectsScreen()),
-          _tab(AppRoutes.agents, const AgentsScreen()),
           _tab(AppRoutes.tasks, const TasksScreen()),
+          _tab(AppRoutes.agents, const AgentsScreen()),
+          _tab(AppRoutes.dashboard, const DashboardScreen()),
           _tab(AppRoutes.settings, const SettingsScreen()),
         ],
       ),

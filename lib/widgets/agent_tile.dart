@@ -10,8 +10,8 @@ import 'status/agent_avatar.dart';
 import 'status/status_badge.dart';
 import 'status/status_visuals.dart';
 
-/// Row for an agent, for use in a `GroupedBlock`: avatar, status, project/folder and current
-/// activity. Tapping opens the agent chat: its chat
+/// Row for an agent, for use in a `GroupedBlock`: avatar, name, model, current
+/// activity, status and project/branch. Tapping opens the agent chat: its chat
 /// for [projectId] when set, otherwise its latest chat.
 class AgentTile extends ConsumerWidget {
   const AgentTile(this.agent, {super.key, this.projectId});
@@ -37,7 +37,7 @@ class AgentTile extends ConsumerWidget {
       onTap: () =>
           context.push(AppRoutes.agent(agent.id, projectId: projectId)),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -65,9 +65,11 @@ class AgentTile extends ConsumerWidget {
                   const SizedBox(height: 6),
                   Text(
                     agent.activity,
-                    maxLines: 3,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodyMedium,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                   ),
                   const SizedBox(height: 8),
                   // Wraps instead of squeezing the texts at large sizes.
@@ -76,7 +78,7 @@ class AgentTile extends ConsumerWidget {
                     runSpacing: 4,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      StatusBadge(agent.status.visual(context)),
+                      StatusBadge(agent.status.visual(context), dense: true),
                       Text(
                         [
                           if (project != null)

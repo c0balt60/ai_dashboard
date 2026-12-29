@@ -130,3 +130,53 @@ class SheetNotice extends StatelessWidget {
     );
   }
 }
+
+/// Asks for a chat's new title; null when cancelled or left blank.
+Future<String?> askChatTitle(BuildContext context, String initial) async {
+  final title = (await showDialog<String>(
+    context: context,
+    builder: (context) => _RenameChatDialog(initial),
+  ))?.trim();
+  return title == null || title.isEmpty ? null : title;
+}
+
+class _RenameChatDialog extends StatefulWidget {
+  const _RenameChatDialog(this.initial);
+
+  final String initial;
+
+  @override
+  State<_RenameChatDialog> createState() => _RenameChatDialogState();
+}
+
+class _RenameChatDialogState extends State<_RenameChatDialog> {
+  late final _title = TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _title.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Rename chat'),
+    content: TextField(
+      controller: _title,
+      autofocus: true,
+      textCapitalization: TextCapitalization.sentences,
+      decoration: const InputDecoration(labelText: 'Title'),
+      onSubmitted: (value) => Navigator.pop(context, value),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Cancel'),
+      ),
+      FilledButton(
+        onPressed: () => Navigator.pop(context, _title.text),
+        child: const Text('Save'),
+      ),
+    ],
+  );
+}

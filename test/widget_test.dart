@@ -1,12 +1,15 @@
+import 'dart:async';
+
 import 'package:agent_core/agent_core.dart';
 import 'package:ai_dashboard/app/app.dart';
 import 'package:ai_dashboard/app/router.dart';
-import 'package:ai_dashboard/app/shell_scaffold.dart';
+import 'package:ai_dashboard/data/backend/http_backend.dart';
 import 'package:ai_dashboard/features/agents/agent_chat_screen.dart';
 import 'package:ai_dashboard/features/agents/agents_screen.dart';
 import 'package:ai_dashboard/features/dashboard/dashboard_screen.dart';
 import 'package:ai_dashboard/features/projects/project_dashboard_screen.dart';
 import 'package:ai_dashboard/features/projects/projects_screen.dart';
+import 'package:ai_dashboard/features/sessions/sessions_screen.dart';
 import 'package:ai_dashboard/features/settings/settings_screen.dart';
 import 'package:ai_dashboard/features/tasks/new_task_screen.dart';
 import 'package:ai_dashboard/features/tasks/tasks_screen.dart';
@@ -18,11 +21,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-const _tabs = {
+const _destinations = {
   'Projects': ProjectsScreen,
-  'Agents': AgentsScreen,
   'Tasks': TasksScreen,
-  'Dashboard': DashboardScreen,
+  'Agents': AgentsScreen,
+  'Overview': DashboardScreen,
+  'Settings': SettingsScreen,
+  'Sessions': SessionsScreen,
 };
 
 Future<void> _pumpApp(
@@ -51,31 +56,31 @@ Future<void> _pumpApp(
   );
   // Status dots animate forever, so pump fixed frames instead of settling.
   await tester.pump(const Duration(milliseconds: 100));
-  expect(find.byType(DashboardScreen), findsOneWidget);
+  expect(find.byType(SessionsScreen), findsOneWidget);
 }
 
-/// Visits every tab through [navigation] and Settings (from the rail, or the
-/// dashboard's More menu on phones), switches the Tasks tab to its lists and
-/// then pushes every full-screen route.
+Future<void> _openDrawer(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('Menu'));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 500));
+}
+
+/// Visits every destination through [navigation] (the phone drawer or the
+/// rail), switches Tasks to its lists and then pushes every full-screen route.
 Future<void> _visitEverything(WidgetTester tester, Type navigation) async {
-  for (final MapEntry(key: label, value: screen) in _tabs.entries) {
-    await tester.tap(
-      find.descendant(of: find.byType(navigation), matching: find.text(label)),
+  for (final MapEntry(key: label, value: screen) in _destinations.entries) {
+    if (navigation == Drawer) await _openDrawer(tester);
+    final entry = find.descendant(
+      of: find.byType(navigation),
+      matching: find.text(label),
     );
+    await tester.ensureVisible(entry);
+    await tester.pump();
+    await tester.tap(entry);
+    await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.byType(screen), findsOneWidget, reason: label);
   }
-
-  if (navigation == NavigationRail) {
-    await tester.tap(find.text('Settings'));
-  } else {
-    await tester.tap(find.byTooltip('More'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
-    await tester.tap(find.text('Settings'));
-  }
-  await tester.pump(const Duration(milliseconds: 500));
-  expect(find.byType(SettingsScreen), findsOneWidget);
 
   final router = ProviderScope.containerOf(tester.element(find.byType(App)))
       .read(routerProvider);
@@ -138,42 +143,211 @@ void main() {
   ) async {
     await _pumpApp(tester, physicalSize: const Size(1080, 2340), pixelRatio: 3);
     expect(find.byType(NavigationRail), findsNothing);
-    await _visitEverything(tester, TextTabBar);
+    await _visitEverything(tester, Drawer);
   });
 
   testWidgets('wide browser window uses the side rail and renders everything', (
     tester,
   ) async {
     await _pumpApp(tester, physicalSize: const Size(1440, 900), pixelRatio: 1);
-    expect(find.byType(TextTabBar), findsNothing);
+    expect(find.byTooltip('Menu'), findsNothing);
     await _visitEverything(tester, NavigationRail);
   });
 
-  testWidgets('landscape phone keeps the bottom bar and fits every screen', (
+  testWidgets('landscape phone keeps the drawer and fits every screen', (
     tester,
   ) async {
     await _pumpApp(tester, physicalSize: const Size(2745, 1236), pixelRatio: 3);
     expect(find.byType(NavigationRail), findsNothing);
-    await _visitEverything(tester, TextTabBar);
+    await _visitEverything(tester, Drawer);
   });
 
-  testWidgets('"Ask an agent" opens the chat of the most recent agent', (
-    tester,
-  ) async {
+  testWidgets('a session starts from the home composer', (tester) async {
     await _pumpApp(tester, physicalSize: const Size(1080, 2340), pixelRatio: 3);
-    await tester.tap(find.text('Ask an agent…'));
-    await _pumpChat(tester);
-    expect(find.byType(AgentChatScreen), findsOneWidget);
-
-    // An empty chat greets the owner with suggestions instead of bubbles.
     final container = ProviderScope.containerOf(
       tester.element(find.byType(App)),
     );
-    final agentId = container.read(defaultChatAgentProvider)!.id;
-    final chat = container.read(
-      latestChatProvider((agentId: agentId, projectId: null)),
-    )!;
-    await container.read(backendProvider).clearMessages(chat.id);
+    Future<void> pick(String what, String name) async {
+      await tester.tap(find.byTooltip('Choose $what'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.text(name),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+
+    Future<void> send(String text) async {
+      await tester.enterText(find.byType(TextField), text);
+      await tester.pump();
+      await tester.tap(find.byTooltip('Send'));
+      await _pumpChat(tester);
+    }
+
+    // Busy and nowhere to queue it, so the prompt stays in the composer.
+    await pick('agent', 'Codex');
+    await pick('project', 'No project');
+    final before = container.read(sessionsProvider).length;
+    Object? error;
+    await runZonedGuarded(() => send('Tidy the footer'), (e, _) => error = e);
+    expect(error, isA<BackendException>());
+    expect(find.byType(AgentChatScreen), findsNothing);
+    expect(find.text('Tidy the footer'), findsOneWidget);
+    expect(container.read(sessionsProvider), hasLength(before));
+
+    // With a project it queues as a task for the busy agent.
+    await pick('project', 'ai_dashboard');
+    await send('Sort the imports\nIn every file');
+    expect(find.byType(AgentChatScreen), findsNothing);
+    expect(find.textContaining('starts when Codex is free'), findsOneWidget);
+    final task = container
+        .read(tasksProvider)
+        .value!
+        .singleWhere((t) => t.title == 'Sort the imports');
+    expect(task.state, TaskState.waiting);
+    expect(task.description, 'Sort the imports\nIn every file');
+    // Let the snackbar uncover the composer.
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump(const Duration(seconds: 1));
+
+    await pick('agent', 'Codex #2');
+    expect(find.text('portfolio-site'), findsOneWidget);
+    await pick('project', 'No project');
+    await send('Tidy the footer');
+
+    expect(find.byType(AgentChatScreen), findsOneWidget);
+    final session = container
+        .read(sessionsProvider)
+        .singleWhere((s) => s.chat.title == 'Tidy the footer');
+    expect(session.agent.name, 'Codex #2');
+    expect(session.project, isNull);
+    expect(session.needsYou, isTrue);
+
+    // The next session starts from the defaults again.
+    container.read(routerProvider).pop();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('No project'), findsNothing);
+  });
+
+  testWidgets('a chat only shows the status of its own work', (tester) async {
+    await _pumpApp(tester, physicalSize: const Size(1080, 2340), pixelRatio: 3);
+    final router = ProviderScope.containerOf(tester.element(find.byType(App)))
+        .read(routerProvider);
+    router.push(AppRoutes.agent('a1', chatId: 'c5'));
+    await _pumpChat(tester);
+    expect(find.byTooltip('Stop agent'), findsNothing);
+    expect(find.textContaining('Running'), findsNothing);
+    expect(find.text('Claude #1 is working in another chat'), findsOneWidget);
+
+    router.pushReplacement(AppRoutes.agent('a1', chatId: 'c1'));
+    await _pumpChat(tester);
+    expect(find.byTooltip('Stop agent'), findsOneWidget);
+  });
+
+  testWidgets('messages arriving below keep the place being read', (
+    tester,
+  ) async {
+    await _pumpApp(tester, physicalSize: const Size(1080, 2340), pixelRatio: 3);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(App)),
+    );
+    final backend = container.read(backendProvider);
+    Future<void> add(String text) async {
+      unawaited(backend.sendPrompt('c5', text));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+
+    container.read(routerProvider).push(AppRoutes.agent('a1', chatId: 'c5'));
+    await _pumpChat(tester);
+    for (var i = 0; i < 12; i++) {
+      await add('Marker $i');
+    }
+    final list = find.descendant(
+      of: find.byType(AgentChatScreen),
+      matching: find.byType(CustomScrollView),
+    );
+    await tester.drag(list, const Offset(0, 900));
+    await tester.pump(const Duration(seconds: 1));
+    Finder? shown;
+    for (var i = 0; i < 12; i++) {
+      final marker = find.text('Marker $i').hitTestable();
+      if (marker.evaluate().isNotEmpty) shown = find.text('Marker $i');
+    }
+    final before = tester.getTopLeft(shown!).dy;
+    await add('Short');
+    expect(tester.getTopLeft(shown).dy, moreOrLessEquals(before, epsilon: 1));
+    // Taller than the screen and everything laid out around it.
+    await add(List.filled(120, 'A long line').join('\n'));
+    expect(tester.getTopLeft(shown).dy, moreOrLessEquals(before, epsilon: 1));
+  });
+
+  testWidgets('leaving a written task asks before discarding it', (
+    tester,
+  ) async {
+    await _pumpApp(tester, physicalSize: const Size(1080, 2340), pixelRatio: 3);
+    ProviderScope.containerOf(tester.element(find.byType(App)))
+        .read(routerProvider)
+        .push(AppRoutes.newTask());
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.enterText(find.byType(TextField).first, 'Half an idea');
+    await tester.pump();
+
+    Future<void> back() async {
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+
+    await back();
+    await tester.tap(find.text('Cancel'));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Half an idea'), findsOneWidget);
+    await tester.tap(find.byType(BackButton));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.text('Discard'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(NewTaskScreen), findsNothing);
+  });
+
+  testWidgets('home lists what needs the owner first and searches', (
+    tester,
+  ) async {
+    await _pumpApp(tester, physicalSize: const Size(1080, 2340), pixelRatio: 3);
+    double top(String text) => tester.getTopLeft(find.text(text)).dy;
+    expect(top('Checkout test plan'), lessThan(top('Recent')));
+    expect(top('Agent chat screen'), greaterThan(top('Recent')));
+    // Only the chat an agent last worked in carries its status.
+    expect(top('Router review'), greaterThan(top('Recent')));
+
+    await tester.tap(find.byTooltip('Search'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.enterText(find.byType(TextField).first, 'router');
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Router review'), findsOneWidget);
+    expect(find.text('Checkout test plan'), findsNothing);
+  });
+
+  testWidgets('an empty chat greets the owner with suggestions', (
+    tester,
+  ) async {
+    await _pumpApp(tester, physicalSize: const Size(1080, 2340), pixelRatio: 3);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(App)),
+    );
+    container.read(routerProvider).push(AppRoutes.agent('a1', chatId: 'c1'));
+    await _pumpChat(tester);
+    await container.read(backendProvider).clearMessages('c1');
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.textContaining('Good to see you again'), findsOneWidget);
   });
@@ -204,7 +378,7 @@ void main() {
     await _pumpChat(tester);
 
     expect(find.text('chat-mockup.png'), findsOneWidget);
-    await tester.tap(find.byTooltip('Attach or assign'));
+    await tester.tap(find.byTooltip('Add'));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Attach files'), findsOneWidget);
     expect(find.text('Take a photo'), findsOneWidget);
@@ -322,7 +496,7 @@ void main() {
     expect(find.widgetWithText(ActionChip, 'git status'), findsNothing);
   });
 
-  testWidgets('back on another tab goes to the dashboard before exiting', (
+  testWidgets('back closes the drawer, then goes home before exiting', (
     tester,
   ) async {
     await _pumpApp(tester, physicalSize: const Size(1080, 2340), pixelRatio: 3);
@@ -330,10 +504,18 @@ void main() {
         .read(routerProvider);
     router.go(AppRoutes.projects);
     await tester.pump(const Duration(milliseconds: 500));
+    await _openDrawer(tester);
+    expect(find.byType(Drawer), findsOneWidget);
+
+    expect(await tester.binding.handlePopRoute(), isTrue);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(Drawer), findsNothing);
+    expect(router.state.uri.path, AppRoutes.projects);
 
     expect(await tester.binding.handlePopRoute(), isTrue);
     await tester.pump(const Duration(milliseconds: 500));
-    expect(router.state.uri.path, AppRoutes.dashboard);
+    expect(router.state.uri.path, AppRoutes.sessions);
 
     expect(await tester.binding.handlePopRoute(), isFalse);
   });
@@ -361,7 +543,9 @@ void main() {
     tester,
   ) async {
     await _pumpApp(tester, physicalSize: const Size(1080, 2340), pixelRatio: 3);
-    await tester.tap(find.byTooltip('New task'));
+    ProviderScope.containerOf(tester.element(find.byType(App)))
+        .read(routerProvider)
+        .push(AppRoutes.newTask());
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.byType(NewTaskScreen), findsOneWidget);
 
@@ -398,7 +582,7 @@ void main() {
     await _pumpChat(tester);
     expect(find.textContaining('Route and signature'), findsOneWidget);
 
-    await tester.tap(find.text('shop-api · Stripe webhooks'));
+    await tester.tap(find.text('Stripe webhooks'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Chats with Claude #1'), findsOneWidget);
@@ -433,7 +617,7 @@ void main() {
       latestChatProvider((agentId: 'a5', projectId: 'p3')),
     );
     expect(chat?.title, 'Add a sitemap');
-    expect(find.text('portfolio-site · Add a sitemap'), findsOneWidget);
+    expect(find.text('Add a sitemap'), findsNWidgets(2));
   });
 
   testWidgets('the composer picks the model, completes commands and shows '
@@ -494,7 +678,7 @@ void main() {
           .setThemeMode(mode);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
-      await _visitEverything(tester, TextTabBar);
+      await _visitEverything(tester, Drawer);
     });
   }
 
@@ -502,9 +686,13 @@ void main() {
     tester,
   ) async {
     await _pumpApp(tester, physicalSize: const Size(1080, 2340), pixelRatio: 3);
+    ProviderScope.containerOf(tester.element(find.byType(App)))
+        .read(routerProvider)
+        .go(AppRoutes.dashboard);
+    await tester.pump(const Duration(milliseconds: 500));
     final title = find.descendant(
       of: find.byType(DashboardScreen),
-      matching: find.text('Dashboard'),
+      matching: find.text('Overview'),
     );
     final expanded = tester.getSize(title).height;
     await tester.drag(find.byType(CustomScrollView), const Offset(0, -400));

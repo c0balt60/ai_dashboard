@@ -123,6 +123,7 @@ class MockAgentBackend implements AgentBackend {
           ? null
           : () => project.path,
       branch: project == null ? null : () => project.branch,
+      activeChatId: chatId,
     );
     _notify();
 
@@ -177,6 +178,7 @@ class MockAgentBackend implements AgentBackend {
     _agents[agent.id] = agent.copyWith(
       status: AgentStatus.running,
       activity: 'Planning with your answers',
+      activeChatId: chatId,
       lastActive: DateTime.now(),
     );
     _notify();
@@ -371,6 +373,7 @@ class MockAgentBackend implements AgentBackend {
         status: AgentStatus.running,
         currentTaskId: () => task.id,
         activity: _nextStepTitle(task),
+        activeChatId: _taskChat(agentId, task).id,
       );
     } else {
       updated = updated.copyWith(
@@ -786,6 +789,7 @@ class MockAgentBackend implements AgentBackend {
         currentTaskId: () => task.id,
         activity: _nextStepTitle(task),
         lastActive: now,
+        activeChatId: _taskChat(agent.id, task).id,
       );
       _addMessage(
         _taskChat(agent.id, task).id,

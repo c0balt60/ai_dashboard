@@ -9,7 +9,7 @@ import '../../providers/backend_providers.dart';
 import '../../utils/time_format.dart';
 import '../../widgets/common.dart';
 
-/// "My lists" view of the Tasks tab: the user's own to-do lists with their
+/// "My lists" view of the Tasks page: the user's own to-do lists with their
 /// progress, timeline and what is due next. It does not scroll by itself; the
 /// tab's page scrolls it.
 class TodoListsView extends ConsumerWidget {
@@ -65,7 +65,7 @@ class _TodoListRow extends StatelessWidget {
     return InkWell(
       onTap: () => context.push(AppRoutes.todoList(list.id)),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

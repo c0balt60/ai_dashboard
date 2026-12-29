@@ -2,14 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 
-/// Renders an agent reply as GitHub-flavored Markdown, styled to sit inside a
-/// chat bubble drawn in [color]. Wide code blocks and tables scroll sideways
+/// Renders an agent reply as GitHub-flavored Markdown, with its text in
+/// [color]. Wide code blocks and tables scroll sideways
 /// instead of overflowing, and tapping a link copies it.
 class ChatMarkdown extends StatelessWidget {
-  const ChatMarkdown(this.data, {super.key, required this.color});
+  const ChatMarkdown(this.data, {super.key, required this.color, this.style});
 
   final String data;
   final Color color;
+
+  /// Body text; 16/24 when null.
+  final TextStyle? style;
 
   void _copyLink(BuildContext context, String href) {
     Clipboard.setData(ClipboardData(text: href));
@@ -23,7 +26,9 @@ class ChatMarkdown extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final text = theme.textTheme;
-    final body = text.bodyMedium!.copyWith(color: color);
+    final body = (style ?? text.bodyLarge!.copyWith(height: 1.5)).copyWith(
+      color: color,
+    );
     final codeBackground = scheme.surfaceContainerHighest;
     final divider = scheme.outlineVariant;
 
@@ -42,12 +47,12 @@ class ChatMarkdown extends StatelessWidget {
         fontSize: body.fontSize! * 0.9,
         backgroundColor: codeBackground,
       ),
-      h1: heading(text.titleLarge),
-      h2: heading(text.titleMedium),
-      h3: heading(text.titleSmall),
-      h4: heading(text.bodyMedium),
-      h5: heading(text.bodyMedium),
-      h6: heading(text.bodyMedium),
+      h1: heading(text.headlineSmall),
+      h2: heading(text.titleLarge),
+      h3: heading(text.titleMedium),
+      h4: heading(text.bodyLarge),
+      h5: heading(text.bodyLarge),
+      h6: heading(text.bodyLarge),
       h1Padding: const EdgeInsets.only(top: 4),
       h2Padding: const EdgeInsets.only(top: 4),
       blockquote: body.copyWith(color: color.withValues(alpha: 0.8)),

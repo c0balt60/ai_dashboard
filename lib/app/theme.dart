@@ -1,14 +1,17 @@
-/// Light and dark One UI themes on top of Material 3, the [StatusColors]
-/// palette used by every status indicator, and the [AppSurfaces] page and
-/// block colors.
+/// Light and dark themes on top of Material 3 (warm cream and charcoal with a
+/// coral accent), the [StatusColors] palette used by every status indicator,
+/// and the [AppSurfaces] page and card colors.
 library;
 
 import 'package:flutter/material.dart';
 
-const _blue = Color(0xFF006BD6);
+const _coral = Color(0xFFD97757);
 
-/// Corner radius of the rounded blocks that group rows.
-const blockRadius = 26.0;
+/// Bundled serif for page titles and greetings.
+const serifFamily = 'Source Serif 4';
+
+/// Corner radius of cards.
+const blockRadius = 20.0;
 
 @immutable
 class StatusColors extends ThemeExtension<StatusColors> {
@@ -27,11 +30,11 @@ class StatusColors extends ThemeExtension<StatusColors> {
   final Color idle;
 
   static const light = StatusColors(
-    running: Color(0xFF1E6FE8),
+    running: Color(0xFF1A63D0),
     waiting: Color(0xFF8A5300),
     completed: Color(0xFF17753A),
-    failed: Color(0xFFD93025),
-    idle: Color(0xFF6B7280),
+    failed: Color(0xFFC5281E),
+    idle: Color(0xFF66655E),
   );
 
   static const dark = StatusColors(
@@ -39,7 +42,7 @@ class StatusColors extends ThemeExtension<StatusColors> {
     waiting: Color(0xFFFFC266),
     completed: Color(0xFF6DD58C),
     failed: Color(0xFFFF8A80),
-    idle: Color(0xFF9CA3AF),
+    idle: Color(0xFFB0AEA5),
   );
 
   static StatusColors of(BuildContext context) =>
@@ -75,8 +78,7 @@ class StatusColors extends ThemeExtension<StatusColors> {
   }
 }
 
-/// The flat page background and the color of the rounded blocks on it. Blocks
-/// have no borders, so the two must contrast in both brightnesses.
+/// The flat page background and the color of the cards on it.
 @immutable
 class AppSurfaces extends ThemeExtension<AppSurfaces> {
   const AppSurfaces({required this.background, required this.card});
@@ -118,50 +120,50 @@ class AppSurfaces extends ThemeExtension<AppSurfaces> {
   }
 }
 
-/// Samsung blue on neutral grays (pure black at night). The light blue is a
-/// shade darker than Samsung's so it passes AA as text and behind white text.
+/// Claude's cream and charcoal. The light accent is darker than the brand coral
+/// so it passes AA as text on every surface and behind white text.
 ColorScheme _colorScheme(Brightness brightness) {
-  final base = ColorScheme.fromSeed(seedColor: _blue, brightness: brightness);
+  final base = ColorScheme.fromSeed(seedColor: _coral, brightness: brightness);
   return switch (brightness) {
     Brightness.light => base.copyWith(
-      primary: _blue,
+      primary: const Color(0xFFB04E2C),
       onPrimary: Colors.white,
-      primaryContainer: const Color(0xFFDCE9FB),
-      onPrimaryContainer: const Color(0xFF00315F),
-      secondaryContainer: const Color(0xFFE6E6E9),
-      onSecondaryContainer: const Color(0xFF1B1B1D),
-      surface: const Color(0xFFF4F4F6),
-      onSurface: const Color(0xFF121214),
-      onSurfaceVariant: const Color(0xFF5F5F64),
+      primaryContainer: const Color(0xFFF6DFD5),
+      onPrimaryContainer: const Color(0xFF5C2410),
+      secondaryContainer: const Color(0xFFE8E6DC),
+      onSecondaryContainer: const Color(0xFF141413),
+      surface: const Color(0xFFFAF9F5),
+      onSurface: const Color(0xFF141413),
+      onSurfaceVariant: const Color(0xFF66655E),
       surfaceContainerLowest: Colors.white,
-      surfaceContainerLow: const Color(0xFFFAFAFB),
-      surfaceContainer: const Color(0xFFF0F0F2),
-      surfaceContainerHigh: const Color(0xFFEBEBEE),
-      surfaceContainerHighest: const Color(0xFFE2E2E6),
-      outline: const Color(0xFF85858A),
-      outlineVariant: const Color(0xFFD6D6DA),
-      inverseSurface: const Color(0xFF2B2B2E),
-      onInverseSurface: const Color(0xFFF6F6F8),
+      surfaceContainerLow: const Color(0xFFFDFCFA),
+      surfaceContainer: const Color(0xFFF5F4ED),
+      surfaceContainerHigh: const Color(0xFFF0EEE6),
+      surfaceContainerHighest: const Color(0xFFE8E6DC),
+      outline: const Color(0xFF85847B),
+      outlineVariant: const Color(0xFFDEDBD0),
+      inverseSurface: const Color(0xFF262624),
+      onInverseSurface: const Color(0xFFFAF9F5),
     ),
     Brightness.dark => base.copyWith(
-      primary: const Color(0xFF5FA4FF),
-      onPrimary: Colors.black,
-      primaryContainer: const Color(0xFF0B3A73),
-      onPrimaryContainer: const Color(0xFFD9E8FF),
-      secondaryContainer: const Color(0xFF38383C),
-      onSecondaryContainer: const Color(0xFFF2F2F4),
-      surface: Colors.black,
-      onSurface: const Color(0xFFF7F7F9),
-      onSurfaceVariant: const Color(0xFFABABB0),
-      surfaceContainerLowest: Colors.black,
-      surfaceContainerLow: const Color(0xFF111113),
-      surfaceContainer: const Color(0xFF1B1B1D),
-      surfaceContainerHigh: const Color(0xFF29292C),
-      surfaceContainerHighest: const Color(0xFF353539),
-      outline: const Color(0xFF7D7D83),
-      outlineVariant: const Color(0xFF3B3B3F),
-      inverseSurface: const Color(0xFFEDEDF0),
-      onInverseSurface: const Color(0xFF1B1B1D),
+      primary: const Color(0xFFE08A6D),
+      onPrimary: const Color(0xFF141413),
+      primaryContainer: const Color(0xFF5E3121),
+      onPrimaryContainer: const Color(0xFFF9E2D9),
+      secondaryContainer: const Color(0xFF454540),
+      onSecondaryContainer: const Color(0xFFFAF9F5),
+      surface: const Color(0xFF262624),
+      onSurface: const Color(0xFFFAF9F5),
+      onSurfaceVariant: const Color(0xFFB0AEA5),
+      surfaceContainerLowest: const Color(0xFF1F1E1D),
+      surfaceContainerLow: const Color(0xFF2B2B28),
+      surfaceContainer: const Color(0xFF30302E),
+      surfaceContainerHigh: const Color(0xFF3A3A37),
+      surfaceContainerHighest: const Color(0xFF454540),
+      outline: const Color(0xFF85847B),
+      outlineVariant: const Color(0xFF474742),
+      inverseSurface: const Color(0xFFFAF9F5),
+      onInverseSurface: const Color(0xFF141413),
     ),
   };
 }
@@ -171,9 +173,17 @@ ThemeData buildTheme(Brightness brightness) {
   final surfaces = AppSurfaces.fromScheme(scheme);
   final base = ThemeData(colorScheme: scheme, brightness: brightness);
   final text = base.textTheme.copyWith(
+    displaySmall: base.textTheme.displaySmall?.copyWith(
+      fontFamily: serifFamily,
+      fontSize: 32,
+      height: 1.2,
+      fontWeight: FontWeight.w500,
+      letterSpacing: -0.3,
+    ),
     headlineMedium: base.textTheme.headlineMedium?.copyWith(
-      fontWeight: FontWeight.w600,
-      letterSpacing: -0.5,
+      fontFamily: serifFamily,
+      fontWeight: FontWeight.w500,
+      letterSpacing: -0.3,
     ),
     headlineSmall: base.textTheme.headlineSmall?.copyWith(
       fontWeight: FontWeight.w600,
@@ -217,6 +227,7 @@ ThemeData buildTheme(Brightness brightness) {
       color: surfaces.card,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(blockRadius),
+        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.6)),
       ),
       clipBehavior: Clip.antiAlias,
     ),
@@ -239,6 +250,11 @@ ThemeData buildTheme(Brightness brightness) {
         ),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+    ),
+    drawerTheme: DrawerThemeData(
+      backgroundColor: surfaces.background,
+      surfaceTintColor: Colors.transparent,
+      width: 304,
     ),
     navigationRailTheme: NavigationRailThemeData(
       backgroundColor: Colors.transparent,

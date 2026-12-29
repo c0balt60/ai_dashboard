@@ -18,7 +18,7 @@ import '../../widgets/status/status_visuals.dart';
 import '../../widgets/task_tile.dart';
 import '../todos/todo_lists_view.dart';
 
-/// Tasks tab with two views picked by chips under the header: the agent queue
+/// Tasks page with two views picked by chips under the header: the agent queue
 /// grouped by state, with finished work tucked away in a collapsible "Done"
 /// section, and the user's own to-do lists. Phones stack the queue groups;
 /// wide screens show Active, Waiting and Backlog as kanban columns.
@@ -135,7 +135,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                                           title,
                                           count: byState[state]?.length ?? 0,
                                           padding: const EdgeInsets.fromLTRB(
-                                            20,
+                                            8,
                                             0,
                                             12,
                                             8,
@@ -259,7 +259,7 @@ class _CountPill extends StatelessWidget {
   }
 }
 
-/// The rows of one task group in a rounded block, or its empty text. With
+/// The rows of one task group, or its empty text. With
 /// [grid], wide screens lay the tasks out as cards.
 class _TaskGroup extends StatelessWidget {
   const _TaskGroup({
@@ -280,7 +280,7 @@ class _TaskGroup extends StatelessWidget {
       children: [
         if (tasks.isEmpty)
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 16),
             child: Text(
               emptyText,
               style: theme.textTheme.bodyMedium?.copyWith(
@@ -307,7 +307,7 @@ class _DoneSection extends StatelessWidget {
       key: const PageStorageKey('tasks-done'),
       shape: const Border(),
       collapsedShape: const Border(),
-      tilePadding: const EdgeInsets.fromLTRB(36, 0, 24, 0),
+      tilePadding: const EdgeInsets.fromLTRB(24, 0, 24, 0),
       childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
       expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
       title: SectionHeader(

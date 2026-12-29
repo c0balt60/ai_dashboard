@@ -8,7 +8,7 @@ import '../../widgets/common.dart';
 import '../../widgets/page.dart';
 import '../../widgets/status/status_visuals.dart';
 
-/// Agents tab: every agent on the PC, filterable by status.
+/// Agents page: every agent on the PC, filterable by status.
 class AgentsScreen extends ConsumerStatefulWidget {
   const AgentsScreen({super.key});
 

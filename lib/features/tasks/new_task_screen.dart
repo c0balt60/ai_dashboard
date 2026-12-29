@@ -9,9 +9,11 @@ import '../../data/models/models.dart';
 import '../../providers/backend_providers.dart';
 import '../../widgets/attachments.dart';
 import '../../widgets/common.dart';
+import '../../widgets/composer.dart';
 import '../../widgets/layout.dart';
 import '../../widgets/page.dart';
 import '../../widgets/prompt_bar.dart';
+import '../../widgets/sheets/app_sheet.dart';
 import '../../widgets/status/agent_avatar.dart';
 import '../../widgets/status/status_badge.dart';
 import '../../widgets/status/status_visuals.dart';
@@ -69,6 +71,24 @@ class _NewTaskScreenState extends ConsumerState<NewTaskScreen> {
     _notes.dispose();
     _focus.dispose();
     super.dispose();
+  }
+
+  bool get _hasDraft =>
+      _description.text.trim() != (widget.title ?? '').trim() ||
+      _notes.text.trim() != (widget.notes ?? '').trim() ||
+      _files.isNotEmpty;
+
+  Future<void> _confirmLeave() async {
+    // The page closes by itself once the task is created.
+    if (_submitting) return;
+    final leave = await confirmAction(
+      context,
+      title: 'Discard this task?',
+      message: 'What you wrote and attached is lost.',
+      action: 'Discard',
+    );
+    if (!leave || !mounted) return;
+    context.canPop() ? context.pop() : context.go(AppRoutes.tasks);
   }
 
   Project? _selectedProject(List<Project> projects) =>
@@ -148,10 +168,10 @@ class _NewTaskScreenState extends ConsumerState<NewTaskScreen> {
     final media = MediaQuery.of(context);
     final keyboard = media.viewInsets.bottom;
     final visibleHeight = media.size.height - keyboard;
-    final toolbar = math.max(56.0, media.textScaler.scale(20) * 1.4 + 16);
+    final toolbar = math.max(64.0, media.textScaler.scale(20) * 1.4 + 16);
     final condensed = keyboard > 0 || visibleHeight < 600;
 
-    return AppPage(
+    final page = AppPage(
       title: 'New task',
       slivers: [
         if (projectsAsync.value == null)
@@ -201,6 +221,17 @@ class _NewTaskScreenState extends ConsumerState<NewTaskScreen> {
         onCreate: _create,
       ),
     );
+    return ListenableBuilder(
+      listenable: Listenable.merge([_description, _notes]),
+      builder: (context, child) => PopScope(
+        canPop: !_hasDraft && !_submitting,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _confirmLeave();
+        },
+        child: child!,
+      ),
+      child: page,
+    );
   }
 }
 
@@ -248,8 +279,8 @@ class _Intro extends StatelessWidget {
               !hasProjects
                   ? 'Add a project folder on your PC first.'
                   : agent == null
-                  ? 'Describe the task below and pick its project and agent in '
-                        'the bar. Without an agent it waits in the backlog.'
+                  ? 'Describe the task below and pick its project and agent '
+                        'under it. Without an agent it waits in the backlog.'
                   : 'Queued for ${agent!.name}. It starts as soon as the '
                         'agent is free.',
               style: muted,
@@ -269,7 +300,7 @@ class _Intro extends StatelessWidget {
   }
 }
 
-/// Compact "icon · label ▾" button that opens a dropdown menu of options,
+/// Composer pill that opens a dropdown menu of options,
 /// for the pickers inside the composer card.
 class _PickerButton extends StatelessWidget {
   const _PickerButton({
@@ -285,44 +316,16 @@ class _PickerButton extends StatelessWidget {
   final List<Widget> menuChildren;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return MenuAnchor(
-      menuChildren: menuChildren,
-      builder: (context, controller, _) => Tooltip(
-        message: tooltip,
-        child: TextButton(
-          style: TextButton.styleFrom(
-            foregroundColor: scheme.onSurface,
-            backgroundColor: controller.isOpen
-                ? scheme.surfaceContainerHighest
-                : scheme.surfaceContainerHigh,
-            padding: const EdgeInsets.only(left: 10, right: 6),
-            minimumSize: const Size(0, 48),
-          ),
-          onPressed: () =>
-              controller.isOpen ? controller.close() : controller.open(),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              leading,
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelLarge,
-                ),
-              ),
-              Icon(Icons.expand_more, size: 18, color: scheme.onSurfaceVariant),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => MenuAnchor(
+    menuChildren: menuChildren,
+    builder: (context, controller, _) => ComposerPill(
+      label,
+      tooltip: tooltip,
+      leading: leading,
+      onPressed: () =>
+          controller.isOpen ? controller.close() : controller.open(),
+    ),
+  );
 }
 
 /// Small muted heading inside a picker menu.
@@ -347,8 +350,8 @@ class _MenuHeader extends StatelessWidget {
 }
 
 /// Template chips above the description card. The card holds the
-/// description, a smaller notes field, and a bottom row with the project and
-/// agent pickers and the Create button.
+/// description, a smaller notes field, and one row of controls: attach, the
+/// project and agent pickers and the Create button.
 class _Composer extends StatelessWidget {
   const _Composer({
     required this.maxHeight,
@@ -500,7 +503,7 @@ class _Composer extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   child: PromptBarFrame(
-                    padding: const EdgeInsets.all(8),
+                    padding: const EdgeInsets.all(6),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -535,9 +538,9 @@ class _Composer extends StatelessWidget {
                                     filled: false,
                                     contentPadding: EdgeInsets.fromLTRB(
                                       12,
+                                      10,
                                       12,
-                                      12,
-                                      8,
+                                      6,
                                     ),
                                   ),
                                 ),
@@ -561,7 +564,6 @@ class _Composer extends StatelessWidget {
                                       minWidth: 36,
                                       minHeight: 36,
                                     ),
-                                    suffixIcon: AttachButton(onFiles: onAttach),
                                     border: InputBorder.none,
                                     enabledBorder: InputBorder.none,
                                     focusedBorder: InputBorder.none,
@@ -580,11 +582,13 @@ class _Composer extends StatelessWidget {
                         ),
                         Row(
                           children: [
+                            AttachButton(icon: Icons.add, onFiles: onAttach),
                             Expanded(
-                              child: Wrap(
-                                spacing: 6,
-                                runSpacing: 6,
-                                children: [projectPicker, agentPicker],
+                              child: Row(
+                                children: [
+                                  Flexible(child: projectPicker),
+                                  Flexible(child: agentPicker),
+                                ],
                               ),
                             ),
                             const SizedBox(width: 8),

@@ -28,7 +28,8 @@ class App extends ConsumerWidget {
       darkTheme: buildTheme(Brightness.dark),
       themeMode: themeMode,
       scrollBehavior: const _AppScrollBehavior(),
-      builder: _centerDesktopDialogs,
+      builder: (context, child) =>
+          KeyboardScope(child: _centerDesktopDialogs(context, child)),
       routerConfig: ref.watch(routerProvider),
     );
   }

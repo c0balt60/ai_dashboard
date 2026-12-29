@@ -138,11 +138,16 @@ void main() {
     final first = frames.current as SnapshotFrame;
     expect(first.topic, Topics.messages('a5'));
 
+    // A change elsewhere doesn't send this chat again.
+    await backend.createTodoList('Unrelated');
+
     await backend.sendPrompt('a5', 'hello');
     SnapshotFrame latest = first;
     while (latest.data.length < first.data.length + 2) {
+      final before = jsonEncode(latest.data);
       expect(await frames.moveNext(), isTrue);
       latest = frames.current as SnapshotFrame;
+      expect(jsonEncode(latest.data), isNot(before));
     }
     expect(ChatMessage.fromJson(latest.data.last).role, MessageRole.agent);
   });

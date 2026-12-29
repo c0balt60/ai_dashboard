@@ -7,7 +7,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 abstract final class Breakpoints {
-  /// From this width the shell swaps the bottom bar for a side rail.
+  /// From this width the shell swaps the menu drawer for a side rail.
   static const wide = 840.0;
 
   /// From this width the side rail shows its labels.
@@ -24,11 +24,42 @@ abstract final class Breakpoints {
       MediaQuery.sizeOf(context).width >= wide;
 
   /// Whether the window gets the desktop layout (side rail, sheets with a
-  /// close button) rather than the phone one (bottom bar, drag handles).
+  /// close button) rather than the phone one (menu drawer, drag handles).
   static bool isDesktop(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
     return size.width >= wide && size.height >= minDesktopHeight;
   }
+}
+
+/// Widest the conversation and its composer grow.
+const chatMaxWidth = 820.0;
+
+/// Says whether the on-screen keyboard is up. Reading the view insets directly
+/// rebuilds a widget on every frame of the keyboard's animation; this only
+/// rebuilds dependents when the answer changes. Wraps the whole app.
+class KeyboardScope extends StatelessWidget {
+  const KeyboardScope({super.key, required this.child});
+
+  final Widget child;
+
+  static bool isOpen(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_KeyboardOpen>()?.open ??
+      false;
+
+  @override
+  Widget build(BuildContext context) => _KeyboardOpen(
+    open: MediaQuery.viewInsetsOf(context).bottom > 0,
+    child: child,
+  );
+}
+
+class _KeyboardOpen extends InheritedWidget {
+  const _KeyboardOpen({required this.open, required super.child});
+
+  final bool open;
+
+  @override
+  bool updateShouldNotify(_KeyboardOpen oldWidget) => open != oldWidget.open;
 }
 
 /// Extra horizontal space on each side that centers content of

@@ -137,7 +137,7 @@ class TodoListScreen extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(36, 8, 36, 0),
+                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(4),
                     child: LinearProgressIndicator(
@@ -150,7 +150,7 @@ class TodoListScreen extends ConsumerWidget {
                 ),
                 if (range != null)
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(36, 10, 36, 0),
+                    padding: const EdgeInsets.fromLTRB(24, 10, 24, 0),
                     child: Align(
                       alignment: AlignmentDirectional.centerStart,
                       child: InfoChip(range, icon: Icons.date_range),
@@ -164,7 +164,7 @@ class TodoListScreen extends ConsumerWidget {
                       if (open.isEmpty)
                         Padding(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 20,
+                            horizontal: 8,
                             vertical: 16,
                           ),
                           child: Text(
@@ -185,7 +185,7 @@ class TodoListScreen extends ConsumerWidget {
                     key: PageStorageKey('todo-done-$listId'),
                     shape: const Border(),
                     collapsedShape: const Border(),
-                    tilePadding: const EdgeInsets.fromLTRB(36, 0, 24, 0),
+                    tilePadding: const EdgeInsets.fromLTRB(24, 0, 24, 0),
                     childrenPadding: const EdgeInsets.symmetric(horizontal: 16),
                     title: SectionHeader(
                       'Done',
@@ -260,7 +260,7 @@ class _TodoItemTile extends ConsumerWidget {
     return InkWell(
       onTap: () => showTodoItemSheet(context, listId: listId, itemId: item.id),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(8, 0, 20, 12),
+        padding: const EdgeInsets.fromLTRB(0, 0, 8, 12),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

@@ -325,9 +325,14 @@ void _serveSocket(AgentBackend backend, WebSocketChannel channel) {
             send(ErrorFrame('Unknown topic', topic: topic));
             return;
           }
-          subscriptions[topic] = stream.listen(
-            (data) => send(SnapshotFrame(topic, data)),
-          );
+          // The backend emits every topic on any change, so skip the ones that
+          // stayed the same instead of sending whole chats again.
+          String? sent;
+          subscriptions[topic] = stream.listen((data) {
+            final frame = jsonEncode(SnapshotFrame(topic, data).toJson());
+            if (frame == sent) return;
+            channel.sink.add(sent = frame);
+          });
         case UnsubscribeFrame(:final topic):
           subscriptions.remove(topic)?.cancel();
         case SnapshotFrame() || ErrorFrame():
