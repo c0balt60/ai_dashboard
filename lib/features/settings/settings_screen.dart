@@ -1,10 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:go_router/go_router.dart';
-
 import '../../app/app_version.dart';
-import '../../app/router.dart';
 import '../../providers/backend_providers.dart';
 import '../../providers/push_provider.dart';
 import '../../providers/settings_provider.dart';
@@ -14,8 +11,8 @@ import '../../widgets/page.dart';
 import '../../widgets/status/status_visuals.dart';
 import 'push_settings.dart';
 
-/// Settings tab: PC connection, simulation, appearance and (on Android)
-/// notifications, each a section of grouped blocks. Wide screens split the
+/// Settings: PC connection, simulation, appearance and (on Android)
+/// notifications, each a section of grouped rows. Wide screens split the
 /// sections into two independent columns.
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -148,7 +145,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         GroupedBlock(
           children: [
             Padding(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.fromLTRB(8, 12, 8, 12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -274,9 +271,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
     return AppPage(
       title: 'Settings',
-      onBack: Breakpoints.isDesktop(context)
-          ? null
-          : () => context.go(AppRoutes.dashboard),
       slivers: [
         SliverPadding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -340,7 +334,7 @@ class _SettingsSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SectionHeader(title, padding: const EdgeInsets.fromLTRB(20, 24, 4, 8)),
+        SectionHeader(title, padding: const EdgeInsets.fromLTRB(8, 24, 4, 8)),
         ...children,
       ],
     );

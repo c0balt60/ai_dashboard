@@ -16,16 +16,14 @@ import '../../widgets/common.dart';
 import '../../widgets/layout.dart';
 import '../../widgets/page.dart';
 import '../../widgets/project_tile.dart';
-import '../../widgets/prompt_bar.dart';
 import '../../widgets/status/status_visuals.dart';
 
 final _pingProvider = FutureProvider.autoDispose<Duration>(
   (ref) => ref.watch(backendProvider).ping(),
 );
 
-/// Home tab: agents that need the owner, connection status, what is running,
-/// stats, weekly throughput and recent projects, with a docked bar to prompt
-/// any agent.
+/// Overview: connection status, what is running, stats, weekly throughput,
+/// recent activity and recent projects.
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
 
@@ -38,23 +36,15 @@ class DashboardScreen extends ConsumerWidget {
     ].where((v) => v.value == null).firstOrNull;
 
     return AppPage(
-      title: 'Dashboard',
+      title: 'Overview',
       actions: [
         IconButton(
           icon: const Icon(Icons.add),
           tooltip: 'New task',
           onPressed: () => context.push(AppRoutes.newTask()),
         ),
-        PopupMenuButton<String>(
-          tooltip: 'More',
-          onSelected: (route) => context.go(route),
-          itemBuilder: (_) => const [
-            PopupMenuItem(value: AppRoutes.settings, child: Text('Settings')),
-          ],
-        ),
       ],
       onRefresh: () => ref.refresh(_pingProvider.future),
-      bottomBar: const _PromptBar(),
       slivers: [
         if (pending != null)
           SliverFillRemaining(
@@ -67,8 +57,6 @@ class DashboardScreen extends ConsumerWidget {
         else
           SliverList.list(
             children: const [
-              _NeedsAttention(),
-              SizedBox(height: 12),
               _Padded(GroupedBlock(children: [_ConnectionRow()])),
               _ActiveAgents(),
               SizedBox(height: 12),
@@ -92,35 +80,6 @@ class _Padded extends StatelessWidget {
     padding: const EdgeInsets.symmetric(horizontal: 16),
     child: child,
   );
-}
-
-/// Agents with an open question, then those that failed. Takes no space when
-/// there are none.
-class _NeedsAttention extends ConsumerWidget {
-  const _NeedsAttention();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final agents = ref.watch(agentsProvider).value ?? const [];
-    final needy = [
-      ...agents.where((a) => a.status == AgentStatus.waiting),
-      ...agents.where((a) => a.status == AgentStatus.failed),
-    ];
-    if (needy.isEmpty) return const SizedBox.shrink();
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SectionHeader('Needs attention', count: needy.length),
-        _Padded(
-          GroupedBlock(
-            grid: true,
-            children: [for (final a in needy) AgentTile(a)],
-          ),
-        ),
-      ],
-    );
-  }
 }
 
 /// The PC link and its latest ping; tapping re-pings.
@@ -162,7 +121,7 @@ class _ConnectionRow extends ConsumerWidget {
       child: InkWell(
         onTap: ping.isLoading ? null : () => ref.invalidate(_pingProvider),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
           child: Row(
             children: [
               Icon(Icons.desktop_windows, color: color),
@@ -276,7 +235,7 @@ class _ChartAndActivity extends StatelessWidget {
 
   static const _minColumnWidth = 420.0;
   static const _gap = 12.0;
-  static const _headerPadding = EdgeInsets.fromLTRB(20, 24, 0, 8);
+  static const _headerPadding = EdgeInsets.fromLTRB(8, 24, 0, 8);
 
   @override
   Widget build(BuildContext context) {
@@ -558,68 +517,6 @@ class _ActivityRow extends StatelessWidget {
         ),
         maxLines: 2,
         overflow: TextOverflow.ellipsis,
-      ),
-    );
-  }
-}
-
-/// Docked "Ask an agent…" bar that opens a full chat with
-/// [defaultChatAgentProvider]'s agent.
-class _PromptBar extends ConsumerWidget {
-  const _PromptBar();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    void open() {
-      final agent = ref.read(defaultChatAgentProvider);
-      if (agent == null) {
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            const SnackBar(content: Text('No agents are running on your PC.')),
-          );
-        return;
-      }
-      context.push(AppRoutes.agent(agent.id));
-    }
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: ContentWidth(
-        maxWidth: 720,
-        child: Semantics(
-          button: true,
-          label: 'Ask an agent',
-          excludeSemantics: true,
-          onTap: open,
-          child: PromptBarFrame(
-            onTap: open,
-            child: Row(
-              children: [
-                const AiOrb(size: 32),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    'Ask an agent…',
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      fontWeight: FontWeight.normal,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                IconButton.filled(
-                  tooltip: 'Ask an agent',
-                  onPressed: open,
-                  icon: const Icon(Icons.arrow_upward),
-                ),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }

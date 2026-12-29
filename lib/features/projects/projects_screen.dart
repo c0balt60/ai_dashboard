@@ -7,7 +7,7 @@ import '../../widgets/common.dart';
 import '../../widgets/page.dart';
 import '../../widgets/project_tile.dart';
 
-/// Projects tab: every project folder, with the ones that have busy agents
+/// Projects page: every project folder, with the ones that have busy agents
 /// listed first.
 class ProjectsScreen extends ConsumerStatefulWidget {
   const ProjectsScreen({super.key});

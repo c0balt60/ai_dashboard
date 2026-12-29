@@ -125,7 +125,7 @@ class _PushSettingsState extends ConsumerState<PushSettings> {
         ),
         if (push.status == PushStatus.on)
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
             child: Align(
               alignment: AlignmentDirectional.centerStart,
               child: FilledButton.tonalIcon(
