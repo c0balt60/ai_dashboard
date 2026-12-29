@@ -1,6 +1,7 @@
-/// The One UI page frame shared by every screen: a tall header with a centered
-/// title that condenses into a toolbar on scroll, content centered on wide
-/// screens, optional pull-to-refresh, and an optional docked bottom bar or FAB.
+/// The page frame shared by every screen: a toolbar with round floating
+/// buttons, a large left-aligned title that scrolls up into it, content
+/// centered on wide screens, optional pull-to-refresh, and an optional docked
+/// bottom bar or FAB.
 library;
 
 import 'dart:math' as math;
@@ -44,8 +45,6 @@ class AppPage extends StatelessWidget {
     final bottomInset = bottomBar == null
         ? MediaQuery.paddingOf(context).bottom
         : 0.0;
-    // Read above the Scaffold, which hides the keyboard from its body.
-    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     final clearance = floatingActionButton == null
         ? 24.0
         : 56 + MediaQuery.textScalerOf(context).scale(40);
@@ -59,7 +58,7 @@ class AppPage extends StatelessWidget {
               subtitle: subtitle,
               actions: actions,
               onBack: onBack,
-              condensed: keyboardOpen,
+              condensed: KeyboardScope.isOpen(context),
             ),
             SliverPadding(
               padding: EdgeInsets.symmetric(
@@ -82,11 +81,27 @@ class AppPage extends StatelessWidget {
       },
     );
     if (bottomBar case final bar?) {
-      body = Column(
-        children: [
-          Expanded(child: body),
-          SafeArea(top: false, child: bar),
-        ],
+      final content = body;
+      // At large text sizes with the keyboard up, the bar can be taller than
+      // the screen, so it scrolls and leaves the toolbar and a row visible.
+      body = LayoutBuilder(
+        builder: (context, constraints) => Column(
+          children: [
+            Expanded(child: content),
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: math.min(
+                  constraints.maxHeight,
+                  math.max(96, constraints.maxHeight - 128),
+                ),
+              ),
+              child: SingleChildScrollView(
+                reverse: true,
+                child: SafeArea(top: false, child: bar),
+              ),
+            ),
+          ],
+        ),
       );
     }
 
@@ -97,11 +112,84 @@ class AppPage extends StatelessWidget {
   }
 }
 
-/// Pinned sliver header. Expanded, the title is large and centered with the
-/// buttons below it, closer to the thumb; scrolled, only the toolbar is left
-/// with a small title. Desktop windows and landscape phones have no height
-/// to spare, so they always get the toolbar. In a [NestedScrollView] it has to be the
-/// only header, inside a [SliverOverlapAbsorber].
+/// Lets pages inside the shell show a menu button that opens its drawer. The
+/// shell leaves [open] null while its side rail is showing.
+class ShellMenu extends InheritedWidget {
+  const ShellMenu({super.key, required this.open, required super.child});
+
+  final VoidCallback? open;
+
+  static VoidCallback? of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<ShellMenu>()?.open;
+
+  @override
+  bool updateShouldNotify(ShellMenu oldWidget) =>
+      (open == null) != (oldWidget.open == null);
+}
+
+/// Floating round or capsule-shaped surface behind header buttons.
+class HeaderCapsule extends StatelessWidget {
+  const HeaderCapsule({super.key, required this.children});
+
+  /// Plain [IconButton]s or a [PopupMenuButton].
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: AppSurfaces.of(context).card,
+      elevation: 1,
+      shadowColor: scheme.shadow.withValues(alpha: 0.25),
+      shape: StadiumBorder(
+        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.6)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Row(mainAxisSize: MainAxisSize.min, children: children),
+    );
+  }
+}
+
+/// The round button at the start of a header: back on pushed routes, the menu
+/// inside the phone shell, nothing beside the side rail.
+class HeaderLeading extends StatelessWidget {
+  const HeaderLeading({super.key, this.onBack});
+
+  /// Shows a back button that calls this whatever the route.
+  final VoidCallback? onBack;
+
+  @override
+  Widget build(BuildContext context) {
+    final back =
+        onBack ??
+        (ModalRoute.canPopOf(context) ?? false
+            ? () => Navigator.maybePop(context)
+            : null);
+    final menu = ShellMenu.of(context);
+    if (back == null && menu == null) return const SizedBox(width: 12);
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(end: 12),
+      child: HeaderCapsule(
+        children: [
+          if (back != null)
+            BackButton(onPressed: back)
+          else
+            IconButton(
+              tooltip: 'Menu',
+              icon: const Icon(Icons.notes),
+              onPressed: menu,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Pinned sliver header. The toolbar with the buttons stays; the large title
+/// under it scrolls away and a small one takes its place in the toolbar.
+/// Desktop windows and landscape phones have no height to spare, so they only
+/// get the toolbar. In a [NestedScrollView] it has to be the only header,
+/// inside a [SliverOverlapAbsorber].
 class CollapsingHeader extends StatelessWidget {
   const CollapsingHeader({
     super.key,
@@ -117,7 +205,7 @@ class CollapsingHeader extends StatelessWidget {
   final String? subtitle;
 
   /// At most three buttons, the last one a "More" [PopupMenuButton] when there
-  /// are further actions.
+  /// are further actions. They share one capsule.
   final List<Widget> actions;
 
   /// Shows a back button that calls this. Pushed routes get a back button
@@ -131,36 +219,47 @@ class CollapsingHeader extends StatelessWidget {
   final TabBar? tabs;
 
   static const _minExpandedWindow = 600.0;
+  static const _side = 24.0;
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final scaler = MediaQuery.textScalerOf(context);
-    final height = MediaQuery.sizeOf(context).height;
-    final toolbar = math.max(56.0, scaler.scale(20) * 1.4 + 16);
+    final size = MediaQuery.sizeOf(context);
+    final toolbar = math.max(64.0, scaler.scale(20) * 1.4 + 16);
     final condensed =
         this.condensed ||
         Breakpoints.isDesktop(context) ||
-        height < _minExpandedWindow;
-    // Room for a two-line title at any text size.
+        size.height < _minExpandedWindow;
+
+    // The sliver needs its height up front, so the title is measured.
+    double heightOf(String text, TextStyle? style, int maxLines) {
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: style),
+        textDirection: Directionality.of(context),
+        textScaler: scaler,
+        maxLines: maxLines,
+        ellipsis: '…',
+      )..layout(maxWidth: size.width - _side * 2);
+      final height = painter.height;
+      painter.dispose();
+      return height;
+    }
+
     final expanded = condensed
         ? 0.0
-        : math.max(
-            height * 0.2,
-            scaler.scale(34) * 2.5 +
-                (subtitle == null ? 0 : scaler.scale(14) * 1.6) +
-                16,
-          );
+        : heightOf(title, theme.textTheme.displaySmall, 2) +
+              (subtitle == null
+                  ? 0
+                  : heightOf(subtitle!, theme.textTheme.bodyMedium, 1)) +
+              16;
     return SliverPersistentHeader(
       pinned: true,
       delegate: _HeaderDelegate(
         title: title,
         subtitle: subtitle,
         actions: actions,
-        onBack:
-            onBack ??
-            (ModalRoute.canPopOf(context) ?? false
-                ? () => Navigator.maybePop(context)
-                : null),
+        onBack: onBack,
         toolbar: toolbar,
         expanded: expanded,
         tabs: tabs,
@@ -203,88 +302,87 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
   @override
   Widget build(BuildContext context, double shrinkOffset, bool overlaps) {
     final theme = Theme.of(context);
+    final background = AppSurfaces.of(context).background;
     final collapsed = expanded == 0
         ? 1.0
         : (shrinkOffset / expanded).clamp(0.0, 1.0);
-    // The large title is gone before the small one appears.
-    final large = (1 - collapsed * 2).clamp(0.0, 1.0);
-    final small = (collapsed * 2 - 1).clamp(0.0, 1.0);
-    final muted = theme.textTheme.bodyMedium?.copyWith(
-      color: theme.colorScheme.onSurfaceVariant,
-    );
+    // The small title only appears once the large one is nearly gone.
+    final small = (collapsed * 3 - 2).clamp(0.0, 1.0);
 
     return Material(
-      color: AppSurfaces.of(context).background,
+      color: background,
       child: ClipRect(
         child: Stack(
           children: [
-            if (large > 0)
+            if (collapsed < 1)
               Positioned(
-                left: 24,
-                right: 24,
-                bottom: minExtent,
+                left: CollapsingHeader._side,
+                right: CollapsingHeader._side,
+                top: toolbar - shrinkOffset,
                 height: expanded,
-                child: Opacity(
-                  opacity: large,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Flexible(
-                        child: Semantics(
-                          header: true,
-                          child: Text(
-                            title,
-                            textAlign: TextAlign.center,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.displaySmall,
-                          ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Flexible(
+                      child: Semantics(
+                        header: true,
+                        child: Text(
+                          title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.displaySmall,
                         ),
                       ),
-                      if (subtitle != null)
-                        Text(
-                          subtitle!,
-                          textAlign: TextAlign.center,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: muted,
+                    ),
+                    if (subtitle != null)
+                      Text(
+                        subtitle!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
                         ),
-                    ],
-                  ),
+                      ),
+                  ],
                 ),
               ),
             Positioned(
               left: 0,
               right: 0,
-              bottom: _tabsHeight,
+              top: 0,
               height: toolbar,
-              child: LayoutBuilder(
-                builder: (context, constraints) => Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: 8 + pageGutter(constraints.maxWidth),
-                  ),
-                  child: Row(
-                    children: [
-                      if (onBack != null) BackButton(onPressed: onBack),
-                      SizedBox(width: onBack == null ? 16 : 4),
-                      Expanded(
-                        child: small == 0
-                            ? const SizedBox.shrink()
-                            : Opacity(
-                                opacity: small,
-                                child: Semantics(
-                                  header: true,
-                                  child: Text(
-                                    title,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.textTheme.titleLarge,
+              child: ColoredBox(
+                color: background,
+                child: LayoutBuilder(
+                  builder: (context, constraints) => Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: 12 + pageGutter(constraints.maxWidth),
+                    ),
+                    child: Row(
+                      children: [
+                        HeaderLeading(onBack: onBack),
+                        Expanded(
+                          child: small == 0
+                              ? const SizedBox.shrink()
+                              : Opacity(
+                                  opacity: small,
+                                  child: Semantics(
+                                    header: true,
+                                    child: Text(
+                                      title,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.titleLarge,
+                                    ),
                                   ),
                                 ),
-                              ),
-                      ),
-                      ...actions,
-                    ],
+                        ),
+                        if (actions.isNotEmpty) ...[
+                          const SizedBox(width: 8),
+                          HeaderCapsule(children: actions),
+                        ],
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -295,7 +393,10 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
                 right: 0,
                 bottom: 0,
                 height: _tabsHeight,
-                child: ContentWidth(child: tabs!),
+                child: ColoredBox(
+                  color: background,
+                  child: ContentWidth(child: tabs!),
+                ),
               ),
           ],
         ),

@@ -30,7 +30,7 @@ class TaskTile extends ConsumerWidget {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -39,13 +39,21 @@ class TaskTile extends ConsumerWidget {
                 Icon(visual.icon, size: 16, color: visual.color),
                 const SizedBox(width: 6),
                 Expanded(
-                  child: Text(
-                    '${visual.label} · ${agent == null ? 'Unassigned' : '(${agent.type.shortLabel}) ${agent.name}'}',
-                    maxLines: 2,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: visual.color,
-                      fontWeight: FontWeight.w600,
+                  child: Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: visual.label,
+                          style: TextStyle(color: visual.color),
+                        ),
+                        TextSpan(
+                          text:
+                              ' · ${agent == null ? 'Unassigned' : '(${agent.type.shortLabel}) ${agent.name}'}',
+                        ),
+                      ],
                     ),
+                    maxLines: 2,
+                    style: muted,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
@@ -73,7 +81,7 @@ class TaskTile extends ConsumerWidget {
                       borderRadius: BorderRadius.circular(4),
                       child: LinearProgressIndicator(
                         value: task.progress,
-                        minHeight: 8,
+                        minHeight: 6,
                         color: visual.color,
                       ),
                     ),

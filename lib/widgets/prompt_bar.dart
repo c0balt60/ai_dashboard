@@ -1,6 +1,5 @@
 /// Building blocks for the assistant-style screens: the floating prompt bars,
-/// the large greeting, suggestion pills and Enter-to-submit for prompt fields.
-/// Used by the dashboard, agent chat and the new-task page.
+/// the large greeting and Enter-to-submit for prompt fields.
 library;
 
 import 'package:flutter/foundation.dart';
@@ -9,43 +8,20 @@ import 'package:flutter/services.dart';
 
 import '../app/theme.dart';
 
-/// Gradient ring used as the mark for prompting agents.
+/// The app's mark: a spark in the accent color.
 class AiOrb extends StatelessWidget {
   const AiOrb({super.key, this.size = 32});
 
   final double size;
 
   @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return ExcludeSemantics(
-      child: Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: SweepGradient(
-            colors: [
-              scheme.primary,
-              scheme.tertiary,
-              scheme.error,
-              scheme.secondary,
-              scheme.primary,
-            ],
-          ),
-        ),
-        alignment: Alignment.center,
-        child: Container(
-          width: size * 0.5,
-          height: size * 0.5,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: AppSurfaces.of(context).card,
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: Icon(
+      Icons.auto_awesome,
+      size: size,
+      color: Theme.of(context).colorScheme.primary,
+    ),
+  );
 }
 
 /// Rounded card surface for prompt inputs that floats on a soft shadow.
@@ -64,12 +40,14 @@ class PromptBarFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.all(Radius.circular(28)),
+    final scheme = Theme.of(context).colorScheme;
+    final shape = RoundedRectangleBorder(
+      borderRadius: const BorderRadius.all(Radius.circular(26)),
+      side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.7)),
     );
     return Material(
       elevation: 2,
-      shadowColor: Theme.of(context).colorScheme.shadow.withValues(alpha: 0.4),
+      shadowColor: scheme.shadow.withValues(alpha: 0.3),
       color: AppSurfaces.of(context).card,
       shape: shape,
       clipBehavior: Clip.antiAlias,
@@ -135,74 +113,6 @@ class PromptGreeting extends StatelessWidget {
         text,
         style: theme.textTheme.headlineMedium?.copyWith(
           color: scheme.onSurface,
-        ),
-      ),
-    );
-  }
-}
-
-/// Outlined card-colored pill with a leading emoji or avatar. When
-/// [selected] is non-null it acts as a choice and fills in while selected.
-class SuggestionPill extends StatelessWidget {
-  const SuggestionPill({
-    super.key,
-    required this.leading,
-    required this.label,
-    required this.onTap,
-  });
-
-  /// Shorthand for a pill led by an emoji.
-  SuggestionPill.emoji(
-    String emoji, {
-    Key? key,
-    required String label,
-    required VoidCallback onTap,
-  }) : this(
-         key: key,
-         leading: ExcludeSemantics(
-           child: Text(emoji, style: const TextStyle(fontSize: 20)),
-         ),
-         label: label,
-         onTap: onTap,
-       );
-
-  final Widget leading;
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(28),
-      side: BorderSide(color: scheme.outlineVariant),
-    );
-    return Semantics(
-      button: true,
-      child: Material(
-        color: AppSurfaces.of(context).card,
-        shape: shape,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          customBorder: shape,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  leading,
-                  const SizedBox(width: 12),
-                  Flexible(
-                    child: Text(label, style: theme.textTheme.bodyLarge),
-                  ),
-                ],
-              ),
-            ),
-          ),
         ),
       ),
     );

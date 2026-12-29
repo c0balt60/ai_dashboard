@@ -14,7 +14,7 @@ class SectionHeader extends StatelessWidget {
     this.count,
     this.actionLabel,
     this.onAction,
-    this.padding = const EdgeInsets.fromLTRB(36, 20, 12, 8),
+    this.padding = const EdgeInsets.fromLTRB(24, 20, 12, 4),
   });
 
   final String title;
@@ -75,9 +75,10 @@ class SectionHeader extends StatelessWidget {
   }
 }
 
-/// One UI's rounded block of related rows, with inset dividers between them.
-/// Rows bring their own padding (20dp at the sides, as [ListTile] has here).
-/// With [grid], wide screens give every row a block of its own in a grid.
+/// Related rows, flat on the page without dividers or a surface. Rows bring
+/// their own padding: 8dp at the sides, as [ListTile] has here, which lines
+/// their text up with a [SectionHeader] when the block sits 16dp from the edge.
+/// With [grid], wide screens give every row a card of its own in a grid.
 class GroupedBlock extends StatelessWidget {
   const GroupedBlock({super.key, required this.children, this.grid = false});
 
@@ -91,19 +92,35 @@ class GroupedBlock extends StatelessWidget {
       builder: (context, constraints) => constraints.maxWidth < 700
           ? _block()
           : ResponsiveGrid(
-              children: [for (final child in children) Card(child: child)],
+              children: [
+                for (final child in children)
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      child: child,
+                    ),
+                  ),
+              ],
             ),
     );
   }
 
-  Widget _block() => Card(
+  Widget _block() => ListTileTheme.merge(
+    contentPadding: const EdgeInsets.symmetric(horizontal: 8),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final (i, child) in children.indexed) ...[
-          if (i > 0) const Divider(height: 1, indent: 20, endIndent: 20),
-          child,
-        ],
+        // Each row clips its own ripple to a rounded shape.
+        for (final child in children)
+          Material(
+            type: MaterialType.transparency,
+            borderRadius: BorderRadius.circular(14),
+            clipBehavior: Clip.antiAlias,
+            child: child,
+          ),
       ],
     ),
   );
@@ -211,7 +228,7 @@ class StatTile extends StatelessWidget {
               FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: AlignmentDirectional.centerStart,
-                child: Text(value, style: theme.textTheme.headlineMedium),
+                child: Text(value, style: theme.textTheme.headlineSmall),
               ),
               if (caption != null)
                 Text(
