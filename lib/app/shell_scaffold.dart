@@ -2,81 +2,101 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../data/models/models.dart';
 import '../providers/backend_providers.dart';
 import '../widgets/layout.dart';
+import '../widgets/page.dart';
 import '../widgets/prompt_bar.dart';
-import 'theme.dart';
+import '../widgets/status/status_visuals.dart';
 
-/// Shell hosting the top-level destinations: One UI's text-only tabs at the
-/// bottom on phones and a side rail on wide screens such as a desktop browser.
-/// Settings is in the rail but not among the tabs: on phones it opens from the
-/// dashboard's More menu and covers the tab bar.
-class ShellScaffold extends ConsumerWidget {
+/// Shell hosting the top-level destinations: a drawer behind each page's menu
+/// button on phones and a side rail on wide screens such as a desktop browser.
+class ShellScaffold extends ConsumerStatefulWidget {
   const ShellScaffold({super.key, required this.shell});
 
   final StatefulNavigationShell shell;
 
+  @override
+  ConsumerState<ShellScaffold> createState() => _ShellScaffoldState();
+}
+
+class _ShellScaffoldState extends ConsumerState<ShellScaffold> {
   static const _destinations = [
-    (Icons.dashboard_outlined, Icons.dashboard, 'Dashboard'),
+    (Icons.forum_outlined, Icons.forum, 'Sessions'),
     (Icons.folder_outlined, Icons.folder, 'Projects'),
-    (Icons.smart_toy_outlined, Icons.smart_toy, 'Agents'),
     (Icons.checklist_outlined, Icons.checklist, 'Tasks'),
+    (Icons.smart_toy_outlined, Icons.smart_toy, 'Agents'),
+    (Icons.insights_outlined, Icons.insights, 'Overview'),
     (Icons.settings_outlined, Icons.settings, 'Settings'),
   ];
-  static const _agentsIndex = 2;
-  static const _settingsIndex = 4;
 
-  // Re-tapping the current tab pops it back to its root.
+  final _scaffold = GlobalKey<ScaffoldState>();
+
+  StatefulNavigationShell get _shell => widget.shell;
+
+  // Picking the current destination pops it back to its root.
   void _select(int index) =>
-      shell.goBranch(index, initialLocation: index == shell.currentIndex);
+      _shell.goBranch(index, initialLocation: index == _shell.currentIndex);
 
-  // Back on another tab's root goes to the dashboard first; only the
-  // dashboard lets it close the app. Pages pushed in a tab still pop first,
-  // since go_router asks the tab's own navigator before this one.
+  // Back on another destination's root goes to the sessions first; only they
+  // let it close the app. Pages pushed in a branch still pop first, since
+  // go_router asks the branch's own navigator before this one. While canPop is
+  // false the drawer never sees the back press, so it is closed here.
   @override
-  Widget build(BuildContext context, WidgetRef ref) => PopScope(
-    canPop: shell.currentIndex == 0,
+  Widget build(BuildContext context) => PopScope(
+    canPop: _shell.currentIndex == 0,
     onPopInvokedWithResult: (didPop, _) {
-      if (!didPop) shell.goBranch(0);
+      if (didPop) return;
+      final scaffold = _scaffold.currentState;
+      if (scaffold != null && scaffold.isDrawerOpen) {
+        scaffold.closeDrawer();
+      } else {
+        _shell.goBranch(0);
+      }
     },
-    child: _buildShell(context, ref),
+    child: _buildShell(context),
   );
 
-  Widget _buildShell(BuildContext context, WidgetRef ref) {
-    final failedAgents =
-        ref
-            .watch(agentsProvider)
-            .value
-            ?.where((a) => a.status == AgentStatus.failed)
-            .length ??
-        0;
-
-    if (!Breakpoints.isDesktop(context)) {
-      return Scaffold(
-        body: shell,
-        bottomNavigationBar: shell.currentIndex == _settingsIndex
-            ? null
-            : TextTabBar(
-                labels: [
-                  for (final (_, _, label) in _destinations.take(
-                    _settingsIndex,
-                  ))
-                    label,
-                ],
-                failures: {_agentsIndex: failedAgents},
-                selected: shell.currentIndex,
-                onSelected: _select,
-              ),
-      );
-    }
+  Widget _buildShell(BuildContext context) {
+    // Keeps the tasks loaded, so opening them shows no spinner.
+    ref.listen(tasksProvider, (_, _) {});
+    final needsYou = ref.watch(
+      sessionsProvider.select((all) => all.where((s) => s.needsYou).length),
+    );
 
     Widget icon(int index, {required bool selected}) {
       final (outlined, filled, _) = _destinations[index];
       return Badge.count(
-        count: failedAgents,
-        isLabelVisible: index == _agentsIndex && failedAgents > 0,
+        count: needsYou,
+        isLabelVisible: index == 0 && needsYou > 0,
         child: Icon(selected ? filled : outlined),
+      );
+    }
+
+    if (!Breakpoints.isDesktop(context)) {
+      return Scaffold(
+        key: _scaffold,
+        // An edge swipe is Android's back gesture.
+        drawerEnableOpenDragGesture: false,
+        drawer: _ShellDrawer(
+          selected: _shell.currentIndex,
+          destinations: [
+            for (final (i, (_, _, label)) in _destinations.indexed)
+              (icon(i, selected: i == _shell.currentIndex), label),
+          ],
+          onSelected: (index) {
+            _scaffold.currentState?.closeDrawer();
+            _select(index);
+          },
+        ),
+        // Pages bring their own Scaffold, which resizes for the keyboard.
+        resizeToAvoidBottomInset: false,
+        body: ShellMenu(
+          open: () {
+            FocusManager.instance.primaryFocus?.unfocus();
+            _scaffold.currentState?.openDrawer();
+          },
+          child: _shell,
+        ),
       );
     }
 
@@ -86,35 +106,28 @@ class ShellScaffold extends ConsumerWidget {
         right: false,
         child: Row(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 12, 0, 12),
-              child: Material(
-                color: AppSurfaces.of(context).card,
-                borderRadius: BorderRadius.circular(blockRadius),
-                clipBehavior: Clip.antiAlias,
-                child: NavigationRail(
-                  extended: extended,
-                  scrollable: true,
-                  minExtendedWidth: 232,
-                  selectedIndex: shell.currentIndex,
-                  onDestinationSelected: _select,
-                  labelType: extended
-                      ? NavigationRailLabelType.none
-                      : NavigationRailLabelType.all,
-                  groupAlignment: -1,
-                  leading: _RailBrand(extended: extended),
-                  destinations: [
-                    for (final (i, (_, _, label)) in _destinations.indexed)
-                      NavigationRailDestination(
-                        icon: icon(i, selected: false),
-                        selectedIcon: icon(i, selected: true),
-                        label: Text(label),
-                      ),
-                  ],
-                ),
-              ),
+            NavigationRail(
+              extended: extended,
+              scrollable: true,
+              minExtendedWidth: 232,
+              selectedIndex: _shell.currentIndex,
+              onDestinationSelected: _select,
+              labelType: extended
+                  ? NavigationRailLabelType.none
+                  : NavigationRailLabelType.all,
+              groupAlignment: -1,
+              leading: _RailBrand(extended: extended),
+              destinations: [
+                for (final (i, (_, _, label)) in _destinations.indexed)
+                  NavigationRailDestination(
+                    icon: icon(i, selected: false),
+                    selectedIcon: icon(i, selected: true),
+                    label: Text(label),
+                  ),
+              ],
             ),
-            Expanded(child: shell),
+            const VerticalDivider(width: 1),
+            Expanded(child: ShellMenu(open: null, child: _shell)),
           ],
         ),
       ),
@@ -122,110 +135,89 @@ class ShellScaffold extends ConsumerWidget {
   }
 }
 
-/// Bottom tabs without icons; the selected one is bold and underlined.
-/// [failures] puts a count next to a tab's label, by tab index.
-class TextTabBar extends StatelessWidget {
-  const TextTabBar({
-    super.key,
-    required this.labels,
+/// The phone menu: every destination, and the PC link at the bottom.
+class _ShellDrawer extends ConsumerWidget {
+  const _ShellDrawer({
     required this.selected,
+    required this.destinations,
     required this.onSelected,
-    this.failures = const {},
   });
 
-  final List<String> labels;
   final int selected;
+  final List<(Widget, String)> destinations;
   final ValueChanged<int> onSelected;
-  final Map<int, int> failures;
-
-  // Four tabs side by side leave no room for larger labels.
-  static const _maxTextScale = 1.15;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return Material(
-      color: AppSurfaces.of(context).background,
+    final link = ref.watch(connectionStatusProvider).value?.visual(context);
+
+    return Drawer(
       child: SafeArea(
-        top: false,
-        child: MediaQuery.withClampedTextScaling(
-          maxScaleFactor: _maxTextScale,
-          child: SizedBox(
-            height: 60,
-            child: Row(
-              children: [
-                for (final (i, label) in labels.indexed)
-                  Expanded(
-                    child: Semantics(
-                      button: true,
-                      selected: i == selected,
-                      label: [
-                        label,
-                        if ((failures[i] ?? 0) > 0) '${failures[i]} failed',
-                        'tab ${i + 1} of ${labels.length}',
-                      ].join(', '),
-                      excludeSemantics: true,
-                      onTap: () => onSelected(i),
-                      child: InkWell(
-                        onTap: () => onSelected(i),
-                        customBorder: const StadiumBorder(),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 6),
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: _label(
-                              theme,
-                              label,
-                              selected: i == selected,
-                              failures: failures[i] ?? 0,
-                              scheme: scheme,
-                            ),
-                          ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 20, 12, 16),
+                      child: Text(
+                        'Agent Dashboard',
+                        style: theme.textTheme.headlineMedium?.copyWith(
+                          fontSize: 24,
                         ),
                       ),
                     ),
-                  ),
-              ],
+                    for (final (i, (icon, label)) in destinations.indexed)
+                      ListTile(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        selected: i == selected,
+                        selectedColor: scheme.onSurface,
+                        selectedTileColor: scheme.surfaceContainerHigh,
+                        leading: icon,
+                        title: Text(label),
+                        onTap: () => onSelected(i),
+                      ),
+                  ],
+                ),
+              ),
             ),
-          ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
+              child: Row(
+                children: [
+                  Icon(
+                    link?.icon ?? Icons.science_outlined,
+                    size: 18,
+                    color: link?.color ?? scheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      link == null ? 'Demo data' : 'Main PC · ${link.label}',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
-
-  Widget _label(
-    ThemeData theme,
-    String label, {
-    required bool selected,
-    required int failures,
-    required ColorScheme scheme,
-  }) => Row(
-    children: [
-      Container(
-        padding: const EdgeInsets.fromLTRB(2, 6, 2, 3),
-        decoration: BoxDecoration(
-          border: Border(
-            bottom: BorderSide(
-              width: 2,
-              color: selected ? scheme.onSurface : Colors.transparent,
-            ),
-          ),
-        ),
-        child: Text(
-          label,
-          style: theme.textTheme.titleSmall?.copyWith(
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            color: selected ? scheme.onSurface : scheme.onSurfaceVariant,
-          ),
-        ),
-      ),
-      if (failures > 0) ...[
-        const SizedBox(width: 4),
-        Badge.count(count: failures),
-      ],
-    ],
-  );
 }
 
 class _RailBrand extends StatelessWidget {
@@ -240,18 +232,12 @@ class _RailBrand extends StatelessWidget {
       child: extended
           ? SizedBox(
               width: 192,
-              child: Row(
-                children: [
-                  const AiOrb(size: 28),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      'Agent Dashboard',
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                  ),
-                ],
+              child: Text(
+                'Agent Dashboard',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.headlineMedium
+                    ?.copyWith(fontSize: 22),
               ),
             )
           : const AiOrb(size: 28),
