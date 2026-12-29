@@ -7,7 +7,6 @@ import '../../data/models/models.dart';
 import '../../providers/backend_providers.dart';
 import '../../utils/time_format.dart';
 import '../../widgets/common.dart';
-import '../../widgets/glow.dart';
 import '../../widgets/layout.dart';
 import '../../widgets/sheets/todo_item_sheet.dart';
 import '../../widgets/sheets/todo_list_sheet.dart';
@@ -69,17 +68,14 @@ class TodoListScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final list = ref.watch(todoListProvider(listId));
     if (list == null) {
-      return AppBackdrop(
-        child: Scaffold(
-          backgroundColor: Colors.transparent,
-          appBar: AppBar(title: const Text('List')),
-          body: AsyncValueView(
-            ref.watch(todoListsProvider),
-            data: (_) => const ContentWidth(
-              child: EmptyState(
-                icon: Icons.checklist,
-                message: 'This list no longer exists.',
-              ),
+      return Scaffold(
+        appBar: AppBar(title: const Text('List')),
+        body: AsyncValueView(
+          ref.watch(todoListsProvider),
+          data: (_) => const ContentWidth(
+            child: EmptyState(
+              icon: Icons.checklist,
+              message: 'This list no longer exists.',
             ),
           ),
         ),
@@ -91,190 +87,178 @@ class TodoListScreen extends ConsumerWidget {
     final range = dateRange(list.timelineStart, list.timelineEnd);
     final total = list.items.length;
 
-    return AppBackdrop(
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        appBar: AppBar(
-          title: Text(list.title, overflow: TextOverflow.ellipsis),
-          actions: [
-            PopupMenuButton<_ListAction>(
-              tooltip: 'More',
-              onSelected: (action) => _onAction(context, ref, action, list),
-              itemBuilder: (context) => [
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(list.title, overflow: TextOverflow.ellipsis),
+        actions: [
+          PopupMenuButton<_ListAction>(
+            tooltip: 'More',
+            onSelected: (action) => _onAction(context, ref, action, list),
+            itemBuilder: (context) => [
+              const PopupMenuItem(
+                value: _ListAction.rename,
+                child: _MenuRow(Icons.edit_outlined, 'Rename list'),
+              ),
+              if (done.isNotEmpty)
                 const PopupMenuItem(
-                  value: _ListAction.rename,
-                  child: _MenuRow(Icons.edit_outlined, 'Rename list'),
+                  value: _ListAction.clearDone,
+                  child: _MenuRow(Icons.playlist_remove, 'Clear done items'),
                 ),
-                if (done.isNotEmpty)
-                  const PopupMenuItem(
-                    value: _ListAction.clearDone,
-                    child: _MenuRow(Icons.playlist_remove, 'Clear done items'),
-                  ),
-                const PopupMenuItem(
-                  value: _ListAction.delete,
-                  child: _MenuRow(Icons.delete_outline, 'Delete list'),
-                ),
-              ],
-            ),
-            const SizedBox(width: 8),
-          ],
-        ),
-        floatingActionButton: FloatingGlow(
-          child: FloatingActionButton.extended(
-            onPressed: () => showTodoItemSheet(context, listId: listId),
-            icon: const Icon(Icons.add),
-            label: const Text('Add item'),
+              const PopupMenuItem(
+                value: _ListAction.delete,
+                child: _MenuRow(Icons.delete_outline, 'Delete list'),
+              ),
+            ],
           ),
-        ),
-        body: SafeArea(
-          top: false,
-          child: total == 0
-              ? ListView(
-                  children: const [
-                    ContentWidth(
-                      child: EmptyState(
-                        icon: Icons.playlist_add,
-                        message:
-                            'Nothing here yet.\nAdd items and tag the projects and '
-                            'agents they belong to.',
-                      ),
+          const SizedBox(width: 8),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => showTodoItemSheet(context, listId: listId),
+        icon: const Icon(Icons.add),
+        label: const Text('Add item'),
+      ),
+      body: SafeArea(
+        top: false,
+        child: total == 0
+            ? ListView(
+                children: const [
+                  ContentWidth(
+                    child: EmptyState(
+                      icon: Icons.playlist_add,
+                      message:
+                          'Nothing here yet.\nAdd items and tag the projects and '
+                          'agents they belong to.',
                     ),
-                  ],
-                )
-              // The gutter centers the content but the whole width still
-              // scrolls with a mouse wheel.
-              : LayoutBuilder(
-                  builder: (context, constraints) => CustomScrollView(
-                    slivers: [
-                      SliverPadding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: pageGutter(constraints.maxWidth),
-                        ),
-                        sliver: SliverMainAxisGroup(
-                          slivers: [
-                            SliverPadding(
-                              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                              sliver: SliverToBoxAdapter(
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                      child: ClipRRect(
-                                        borderRadius: BorderRadius.circular(4),
-                                        child: LinearProgressIndicator(
-                                          value: done.length / total,
-                                          minHeight: 8,
-                                          color: StatusColors.of(context)
-                                              .completed,
-                                        ),
+                  ),
+                ],
+              )
+            // The gutter centers the content but the whole width still
+            // scrolls with a mouse wheel.
+            : LayoutBuilder(
+                builder: (context, constraints) => CustomScrollView(
+                  slivers: [
+                    SliverPadding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: pageGutter(constraints.maxWidth),
+                      ),
+                      sliver: SliverMainAxisGroup(
+                        slivers: [
+                          SliverPadding(
+                            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                            sliver: SliverToBoxAdapter(
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: ClipRRect(
+                                      borderRadius: BorderRadius.circular(4),
+                                      child: LinearProgressIndicator(
+                                        value: done.length / total,
+                                        minHeight: 8,
+                                        color: StatusColors.of(context)
+                                            .completed,
                                       ),
                                     ),
-                                    const SizedBox(width: 12),
-                                    Text(
-                                      '${done.length}/$total done',
-                                      style: theme.textTheme.labelLarge,
-                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Text(
+                                    '${done.length}/$total done',
+                                    style: theme.textTheme.labelLarge,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          if (range != null)
+                            SliverPadding(
+                              padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                              sliver: SliverToBoxAdapter(
+                                child: Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: InfoChip(
+                                    range,
+                                    icon: Icons.date_range,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          SliverToBoxAdapter(
+                            child: SectionHeader('To do', count: open.length),
+                          ),
+                          if (open.isEmpty)
+                            SliverPadding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                              ),
+                              sliver: SliverToBoxAdapter(
+                                child: Text(
+                                  'All done. Nice work!',
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                            )
+                          else
+                            SliverPadding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                              ),
+                              sliver: SliverList.separated(
+                                itemCount: open.length,
+                                separatorBuilder: (_, _) =>
+                                    const SizedBox(height: 8),
+                                itemBuilder: (context, i) => _TodoItemTile(
+                                  listId: listId,
+                                  item: open[i],
+                                ),
+                              ),
+                            ),
+                          if (done.isNotEmpty)
+                            SliverPadding(
+                              padding: const EdgeInsets.only(top: 12),
+                              sliver: SliverToBoxAdapter(
+                                child: ExpansionTile(
+                                  key: PageStorageKey('todo-done-$listId'),
+                                  shape: const Border(),
+                                  collapsedShape: const Border(),
+                                  tilePadding: const EdgeInsets.fromLTRB(
+                                    16,
+                                    0,
+                                    12,
+                                    0,
+                                  ),
+                                  childrenPadding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                  ),
+                                  title: SectionHeader(
+                                    'Done',
+                                    count: done.length,
+                                    padding: EdgeInsets.zero,
+                                  ),
+                                  children: [
+                                    for (final item in done)
+                                      Padding(
+                                        padding: const EdgeInsets.only(
+                                          bottom: 8,
+                                        ),
+                                        child: _TodoItemTile(
+                                          listId: listId,
+                                          item: item,
+                                        ),
+                                      ),
                                   ],
                                 ),
                               ),
                             ),
-                            if (range != null)
-                              SliverPadding(
-                                padding: const EdgeInsets.fromLTRB(
-                                  16,
-                                  10,
-                                  16,
-                                  0,
-                                ),
-                                sliver: SliverToBoxAdapter(
-                                  child: Align(
-                                    alignment: Alignment.centerLeft,
-                                    child: InfoChip(
-                                      range,
-                                      icon: Icons.date_range,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            SliverToBoxAdapter(
-                              child: SectionHeader('To do', count: open.length),
-                            ),
-                            if (open.isEmpty)
-                              SliverPadding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                ),
-                                sliver: SliverToBoxAdapter(
-                                  child: Text(
-                                    'All done. Nice work!',
-                                    style: theme.textTheme.bodyMedium?.copyWith(
-                                      color: theme.colorScheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                                ),
-                              )
-                            else
-                              SliverPadding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                ),
-                                sliver: SliverList.separated(
-                                  itemCount: open.length,
-                                  separatorBuilder: (_, _) =>
-                                      const SizedBox(height: 8),
-                                  itemBuilder: (context, i) => _TodoItemTile(
-                                    listId: listId,
-                                    item: open[i],
-                                  ),
-                                ),
-                              ),
-                            if (done.isNotEmpty)
-                              SliverPadding(
-                                padding: const EdgeInsets.only(top: 12),
-                                sliver: SliverToBoxAdapter(
-                                  child: ExpansionTile(
-                                    key: PageStorageKey('todo-done-$listId'),
-                                    shape: const Border(),
-                                    collapsedShape: const Border(),
-                                    tilePadding: const EdgeInsets.fromLTRB(
-                                      16,
-                                      0,
-                                      12,
-                                      0,
-                                    ),
-                                    childrenPadding: const EdgeInsets.symmetric(
-                                      horizontal: 16,
-                                    ),
-                                    title: SectionHeader(
-                                      'Done',
-                                      count: done.length,
-                                      padding: EdgeInsets.zero,
-                                    ),
-                                    children: [
-                                      for (final item in done)
-                                        Padding(
-                                          padding: const EdgeInsets.only(
-                                            bottom: 8,
-                                          ),
-                                          child: _TodoItemTile(
-                                            listId: listId,
-                                            item: item,
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            // Keeps the last card clear of the extended FAB.
-                            const SliverToBoxAdapter(
-                              child: SizedBox(height: 96),
-                            ),
-                          ],
-                        ),
+                          // Keeps the last card clear of the extended FAB.
+                          const SliverToBoxAdapter(child: SizedBox(height: 96)),
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-        ),
+              ),
       ),
     );
   }

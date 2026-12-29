@@ -1,15 +1,13 @@
-/// The frame shared by the tab screens: a large title header with round
-/// action buttons and the theme toggle, content centered on wide screens,
-/// optional pull-to-refresh, and an optional floating bottom bar or FAB that
-/// glows over a haze fading the content out beneath it.
+/// The One UI page frame shared by every screen: a tall header with a centered
+/// title that condenses into a toolbar on scroll, content centered on wide
+/// screens, optional pull-to-refresh, and an optional docked bottom bar or FAB.
 library;
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/theme.dart';
-import '../providers/settings_provider.dart';
-import 'glow.dart';
 import 'layout.dart';
 
 class AppPage extends StatelessWidget {
@@ -17,189 +15,263 @@ class AppPage extends StatelessWidget {
     super.key,
     required this.title,
     required this.slivers,
-    this.icon,
+    this.subtitle,
     this.actions = const [],
+    this.onBack,
     this.floatingActionButton,
     this.bottomBar,
     this.onRefresh,
   });
 
   final String title;
-  final IconData? icon;
+  final String? subtitle;
 
-  /// Extra [HeaderAction]s shown before the theme toggle.
+  /// See [CollapsingHeader.actions].
   final List<Widget> actions;
+
+  /// See [CollapsingHeader.onBack].
+  final VoidCallback? onBack;
   final List<Widget> slivers;
   final Widget? floatingActionButton;
 
-  /// Floats over the bottom of the content, e.g. a prompt bar.
+  /// Docked below the scrolling content and above the keyboard, e.g. a prompt
+  /// bar. It brings its own side padding.
   final Widget? bottomBar;
   final Future<void> Function()? onRefresh;
 
   @override
   Widget build(BuildContext context) {
-    final clearance = floatingActionButton != null || bottomBar != null
-        ? 104.0
-        : 24.0;
+    final bottomInset = bottomBar == null
+        ? MediaQuery.paddingOf(context).bottom
+        : 0.0;
+    final clearance = floatingActionButton == null
+        ? 24.0
+        : 56 + MediaQuery.textScalerOf(context).scale(40);
+
+    Widget body = LayoutBuilder(
+      builder: (context, constraints) {
+        final scroll = CustomScrollView(
+          slivers: [
+            CollapsingHeader(
+              title: title,
+              subtitle: subtitle,
+              actions: actions,
+              onBack: onBack,
+            ),
+            SliverPadding(
+              padding: EdgeInsets.symmetric(
+                horizontal: pageGutter(constraints.maxWidth),
+              ),
+              sliver: SliverMainAxisGroup(
+                slivers: [
+                  ...slivers,
+                  SliverToBoxAdapter(
+                    child: SizedBox(height: clearance + bottomInset),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        );
+        return onRefresh == null
+            ? scroll
+            : RefreshIndicator(onRefresh: onRefresh!, child: scroll);
+      },
+    );
+    if (bottomBar case final bar?) {
+      body = Column(
+        children: [
+          Expanded(child: body),
+          SafeArea(top: false, child: bar),
+        ],
+      );
+    }
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
-      floatingActionButton: floatingActionButton == null
-          ? null
-          : FloatingGlow(child: floatingActionButton!),
-      body: SafeArea(
-        bottom: false,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            Widget body = CustomScrollView(
-              slivers: [
-                SliverPadding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: pageGutter(constraints.maxWidth),
-                  ),
-                  sliver: SliverMainAxisGroup(
-                    slivers: [
-                      SliverToBoxAdapter(
-                        child: PageHeader(
-                          title: title,
-                          icon: icon,
-                          actions: actions,
-                        ),
-                      ),
-                      ...slivers,
-                      SliverToBoxAdapter(child: SizedBox(height: clearance)),
-                    ],
-                  ),
-                ),
-              ],
-            );
-            if (onRefresh != null) {
-              body = RefreshIndicator(onRefresh: onRefresh!, child: body);
-            }
-            if (bottomBar == null && floatingActionButton == null) return body;
-            return Stack(
-              children: [
-                Positioned.fill(child: body),
-                const Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: BottomHaze(),
-                ),
-                if (bottomBar != null)
-                  Positioned(
-                    left: 16,
-                    right: 16,
-                    bottom: 12,
-                    child: ContentWidth(maxWidth: 720, child: bottomBar!),
-                  ),
-              ],
-            );
-          },
-        ),
-      ),
+      floatingActionButton: floatingActionButton,
+      body: SafeArea(bottom: false, child: body),
     );
   }
 }
 
-/// Large page title with trailing round actions and the theme toggle.
-class PageHeader extends StatelessWidget {
-  const PageHeader({
+/// Pinned sliver header. Expanded, the title is large and centered with the
+/// buttons below it, closer to the thumb; scrolled, only the toolbar is left
+/// with a small title. Desktop windows and landscape phones have no height to
+/// spare, so they always get the toolbar. Also works as the first header of a
+/// [NestedScrollView].
+class CollapsingHeader extends StatelessWidget {
+  const CollapsingHeader({
     super.key,
     required this.title,
-    this.icon,
+    this.subtitle,
     this.actions = const [],
-    this.showThemeToggle = true,
+    this.onBack,
   });
 
   final String title;
-  final IconData? icon;
+  final String? subtitle;
+
+  /// At most three buttons, the last one a "More" [PopupMenuButton] when there
+  /// are further actions.
   final List<Widget> actions;
-  final bool showThemeToggle;
+
+  /// Shows a back button that calls this. Pushed routes get a back button
+  /// without it.
+  final VoidCallback? onBack;
+
+  static const _minExpandedWindow = 600.0;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 12, 8),
-      child: Row(
-        children: [
-          if (icon != null) ...[
-            Icon(icon, size: 30, color: theme.colorScheme.onSurface),
-            const SizedBox(width: 10),
-          ],
-          Expanded(
-            child: Semantics(
-              header: true,
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.headlineSmall,
-              ),
-            ),
-          ),
-          for (final action in actions) ...[const SizedBox(width: 4), action],
-          if (showThemeToggle) ...[
-            const SizedBox(width: 4),
-            const ThemeToggleButton(),
-          ],
-        ],
+    final scaler = MediaQuery.textScalerOf(context);
+    final height = MediaQuery.sizeOf(context).height;
+    final toolbar = math.max(56.0, scaler.scale(20) * 1.4 + 16);
+    final condensed =
+        Breakpoints.isDesktop(context) || height < _minExpandedWindow;
+    // Room for a two-line title at any text size.
+    final expanded = condensed
+        ? 0.0
+        : math.max(
+            height * 0.2,
+            scaler.scale(34) * 2.5 +
+                (subtitle == null ? 0 : scaler.scale(14) * 1.6) +
+                16,
+          );
+    return SliverPersistentHeader(
+      pinned: true,
+      delegate: _HeaderDelegate(
+        title: title,
+        subtitle: subtitle,
+        actions: actions,
+        onBack:
+            onBack ??
+            (ModalRoute.canPopOf(context) ?? false
+                ? () => Navigator.maybePop(context)
+                : null),
+        toolbar: toolbar,
+        expanded: expanded,
       ),
     );
   }
 }
 
-ButtonStyle _headerActionStyle(BuildContext context) => IconButton.styleFrom(
-  backgroundColor: AppSurfaces.of(context).card,
-  foregroundColor: Theme.of(context).colorScheme.onSurface,
-);
-
-/// Round card-colored icon button for page headers.
-class HeaderAction extends StatelessWidget {
-  const HeaderAction({
-    super.key,
-    required this.icon,
-    required this.tooltip,
-    required this.onPressed,
+class _HeaderDelegate extends SliverPersistentHeaderDelegate {
+  const _HeaderDelegate({
+    required this.title,
+    required this.subtitle,
+    required this.actions,
+    required this.onBack,
+    required this.toolbar,
+    required this.expanded,
   });
 
-  final IconData icon;
-  final String tooltip;
-  final VoidCallback? onPressed;
+  final String title;
+  final String? subtitle;
+  final List<Widget> actions;
+  final VoidCallback? onBack;
+  final double toolbar;
+  final double expanded;
 
   @override
-  Widget build(BuildContext context) => IconButton(
-    style: _headerActionStyle(context),
-    tooltip: tooltip,
-    onPressed: onPressed,
-    icon: Icon(icon),
-  );
-}
-
-/// Switches between light and dark theme; the icon shows the theme a tap
-/// switches to.
-class ThemeToggleButton extends ConsumerWidget {
-  const ThemeToggleButton({super.key});
+  double get minExtent => toolbar;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final brightness = Theme.of(context).brightness;
-    final dark = brightness == Brightness.dark;
-    return IconButton(
-      style: _headerActionStyle(context),
-      tooltip: dark ? 'Switch to light theme' : 'Switch to dark theme',
-      onPressed: () =>
-          ref.read(settingsProvider.notifier).toggleBrightness(brightness),
-      icon: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 300),
-        transitionBuilder: (child, animation) => RotationTransition(
-          turns: Tween(begin: 0.6, end: 1.0).animate(animation),
-          child: FadeTransition(opacity: animation, child: child),
-        ),
-        child: Icon(
-          dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-          key: ValueKey(dark),
+  double get maxExtent => toolbar + expanded;
+
+  // Actions are rebuilt widgets, so there is nothing cheaper to compare.
+  @override
+  bool shouldRebuild(_HeaderDelegate oldDelegate) => true;
+
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlaps) {
+    final theme = Theme.of(context);
+    final collapsed = expanded == 0
+        ? 1.0
+        : (shrinkOffset / expanded).clamp(0.0, 1.0);
+    // The large title is gone before the small one appears.
+    final large = (1 - collapsed * 2).clamp(0.0, 1.0);
+    final small = (collapsed * 2 - 1).clamp(0.0, 1.0);
+    final muted = theme.textTheme.bodyMedium?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+
+    return Material(
+      color: AppSurfaces.of(context).background,
+      child: ClipRect(
+        child: Stack(
+          children: [
+            if (large > 0)
+              Positioned(
+                left: 24,
+                right: 24,
+                bottom: toolbar,
+                height: expanded,
+                child: Opacity(
+                  opacity: large,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Flexible(
+                        child: Semantics(
+                          header: true,
+                          child: Text(
+                            title,
+                            textAlign: TextAlign.center,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.displaySmall,
+                          ),
+                        ),
+                      ),
+                      if (subtitle != null)
+                        Text(
+                          subtitle!,
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: muted,
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: toolbar,
+              child: LayoutBuilder(
+                builder: (context, constraints) => Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: 8 + pageGutter(constraints.maxWidth),
+                  ),
+                  child: Row(
+                    children: [
+                      if (onBack != null) BackButton(onPressed: onBack),
+                      SizedBox(width: onBack == null ? 16 : 4),
+                      Expanded(
+                        child: small == 0
+                            ? const SizedBox.shrink()
+                            : Opacity(
+                                opacity: small,
+                                child: Semantics(
+                                  header: true,
+                                  child: Text(
+                                    title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.titleLarge,
+                                  ),
+                                ),
+                              ),
+                      ),
+                      ...actions,
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

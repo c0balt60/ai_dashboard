@@ -6,7 +6,7 @@ import '../../providers/backend_providers.dart';
 import '../../widgets/common.dart';
 import '../../widgets/layout.dart';
 import '../../widgets/page.dart';
-import '../../widgets/project_card.dart';
+import '../../widgets/project_tile.dart';
 
 /// Projects tab: every project folder, with the ones that have busy agents
 /// listed first.
@@ -27,7 +27,6 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
 
     return AppPage(
       title: 'Projects',
-      icon: Icons.folder_outlined,
       slivers: [
         SliverToBoxAdapter(
           child: _ScopeTabs(
@@ -186,7 +185,7 @@ class _ProjectList extends StatelessWidget {
     child: ResponsiveGrid(
       children: [
         for (final project in projects)
-          ProjectCard(project, key: ValueKey(project.id)),
+          ProjectTile(project, key: ValueKey(project.id)),
       ],
     ),
   );

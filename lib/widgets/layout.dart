@@ -6,8 +6,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../app/theme.dart';
-
 abstract final class Breakpoints {
   /// From this width the shell swaps the bottom bar for a side rail.
   static const wide = 840.0;
@@ -37,28 +35,6 @@ abstract final class Breakpoints {
 /// [Breakpoints.maxContentWidth] inside [available].
 double pageGutter(double available) =>
     math.max(0, (available - Breakpoints.maxContentWidth) / 2);
-
-/// The soft top-to-bottom gradient every page sits on.
-class AppBackdrop extends StatelessWidget {
-  const AppBackdrop({super.key, required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final surfaces = AppSurfaces.of(context);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: const Alignment(0, 0.4),
-          colors: [surfaces.backdropTop, surfaces.backdropBottom],
-        ),
-      ),
-      child: child,
-    );
-  }
-}
 
 /// Centers [child] and caps its width, for bodies that are not slivers.
 class ContentWidth extends StatelessWidget {

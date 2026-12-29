@@ -4,8 +4,9 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../app/theme.dart';
+import 'layout.dart';
 
+/// Small subheader above a [GroupedBlock], lined up with the text in its rows.
 class SectionHeader extends StatelessWidget {
   const SectionHeader(
     this.title, {
@@ -13,7 +14,7 @@ class SectionHeader extends StatelessWidget {
     this.count,
     this.actionLabel,
     this.onAction,
-    this.padding = const EdgeInsets.fromLTRB(16, 24, 4, 8),
+    this.padding = const EdgeInsets.fromLTRB(36, 20, 12, 8),
   });
 
   final String title;
@@ -35,22 +36,19 @@ class SectionHeader extends StatelessWidget {
                 Flexible(
                   child: Text(
                     title,
-                    style: theme.textTheme.titleLarge,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
                 if (count != null) ...[
                   const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 2,
+                  Text(
+                    '$count',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      color: theme.colorScheme.primary,
                     ),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.secondaryContainer,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text('$count', style: theme.textTheme.labelSmall),
                   ),
                 ],
               ],
@@ -74,6 +72,40 @@ class SectionHeader extends StatelessWidget {
       ),
     );
   }
+}
+
+/// One UI's rounded block of related rows, with inset dividers between them.
+/// Rows bring their own padding (20dp at the sides, as [ListTile] has here).
+/// With [grid], wide screens give every row a block of its own in a grid.
+class GroupedBlock extends StatelessWidget {
+  const GroupedBlock({super.key, required this.children, this.grid = false});
+
+  final List<Widget> children;
+  final bool grid;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!grid) return _block();
+    return LayoutBuilder(
+      builder: (context, constraints) => constraints.maxWidth < 700
+          ? _block()
+          : ResponsiveGrid(
+              children: [for (final child in children) Card(child: child)],
+            ),
+    );
+  }
+
+  Widget _block() => Card(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (i, child) in children.indexed) ...[
+          if (i > 0) const Divider(height: 1, indent: 20, endIndent: 20),
+          child,
+        ],
+      ],
+    ),
+  );
 }
 
 class EmptyState extends StatelessWidget {
@@ -127,8 +159,8 @@ class AsyncValueView<T> extends StatelessWidget {
   }
 }
 
-/// Pastel tile tinted with its accent color: a label, a big value and a
-/// caption, with the icon in a round badge.
+/// Block with a label, a big value and a caption, and the icon in its accent
+/// color.
 class StatTile extends StatelessWidget {
   const StatTile({
     super.key,
@@ -152,7 +184,6 @@ class StatTile extends StatelessWidget {
     final theme = Theme.of(context);
     final accent = color ?? theme.colorScheme.primary;
     return Card(
-      color: AppSurfaces.of(context).tint(accent, theme.brightness),
       child: InkWell(
         onTap: onTap,
         child: Padding(
@@ -172,15 +203,7 @@ class StatTile extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: accent.withValues(alpha: 0.18),
-                    ),
-                    child: Icon(icon, size: 18, color: accent),
-                  ),
+                  Icon(icon, size: 20, color: accent),
                 ],
               ),
               const SizedBox(height: 8),

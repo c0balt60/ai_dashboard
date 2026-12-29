@@ -147,67 +147,64 @@ class _NewTaskScreenState extends ConsumerState<NewTaskScreen> {
         .visual(context);
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
 
-    return AppBackdrop(
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        appBar: AppBar(
-          centerTitle: true,
-          title: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const AiOrb(size: 26),
-              const SizedBox(width: 10),
-              Flexible(
-                child: Text(
-                  'New task',
-                  style: theme.textTheme.titleLarge,
-                  overflow: TextOverflow.ellipsis,
-                ),
+    return Scaffold(
+      appBar: AppBar(
+        centerTitle: true,
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const AiOrb(size: 26),
+            const SizedBox(width: 10),
+            Flexible(
+              child: Text(
+                'New task',
+                style: theme.textTheme.titleLarge,
+                overflow: TextOverflow.ellipsis,
               ),
-            ],
-          ),
-          actions: [StatusBadge(outcome), const SizedBox(width: 12)],
+            ),
+          ],
         ),
-        body: SafeArea(
-          top: false,
-          bottom: false,
-          child: Column(
-            children: [
-              Expanded(
-                child: projectsAsync.value == null
-                    ? AsyncValueView(
-                        projectsAsync,
-                        data: (_) => const SizedBox.shrink(),
-                      )
-                    : _Intro(
-                        hasProjects: projects.isNotEmpty,
-                        agent: agent,
-                        fromTodo: widget.todo != null,
-                      ),
-              ),
-              _Composer(
-                controller: _description,
-                notesController: _notes,
-                focusNode: _focus,
-                projects: projects,
-                agents: agents,
-                project: project,
-                agent: agent,
-                onProject: (id) => setState(() => _projectId = id),
-                onAgent: (id) => setState(() => _agentId = id),
-                files: _files,
-                onAttach: (files) => setState(() => _files.addAll(files)),
-                onRemoveFile: (i) => setState(() => _files.removeAt(i)),
-                templates: _templates,
-                showChips: !keyboardOpen,
-                canCreate: project != null && !_submitting,
-                submitting: _submitting,
-                onTemplate: _fill,
-                onSuggest: _suggest,
-                onCreate: _create,
-              ),
-            ],
-          ),
+        actions: [StatusBadge(outcome), const SizedBox(width: 12)],
+      ),
+      body: SafeArea(
+        top: false,
+        bottom: false,
+        child: Column(
+          children: [
+            Expanded(
+              child: projectsAsync.value == null
+                  ? AsyncValueView(
+                      projectsAsync,
+                      data: (_) => const SizedBox.shrink(),
+                    )
+                  : _Intro(
+                      hasProjects: projects.isNotEmpty,
+                      agent: agent,
+                      fromTodo: widget.todo != null,
+                    ),
+            ),
+            _Composer(
+              controller: _description,
+              notesController: _notes,
+              focusNode: _focus,
+              projects: projects,
+              agents: agents,
+              project: project,
+              agent: agent,
+              onProject: (id) => setState(() => _projectId = id),
+              onAgent: (id) => setState(() => _agentId = id),
+              files: _files,
+              onAttach: (files) => setState(() => _files.addAll(files)),
+              onRemoveFile: (i) => setState(() => _files.removeAt(i)),
+              templates: _templates,
+              showChips: !keyboardOpen,
+              canCreate: project != null && !_submitting,
+              submitting: _submitting,
+              onTemplate: _fill,
+              onSuggest: _suggest,
+              onCreate: _create,
+            ),
+          ],
         ),
       ),
     );

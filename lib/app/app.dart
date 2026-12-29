@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/push_provider.dart';
 import '../providers/settings_provider.dart';
+import '../widgets/layout.dart';
 import 'router.dart';
 import 'theme.dart';
 
@@ -27,9 +28,23 @@ class App extends ConsumerWidget {
       darkTheme: buildTheme(Brightness.dark),
       themeMode: themeMode,
       scrollBehavior: const _AppScrollBehavior(),
+      builder: _centerDesktopDialogs,
       routerConfig: ref.watch(routerProvider),
     );
   }
+}
+
+/// The theme docks dialogs at the bottom for the thumb, which makes no sense
+/// with a mouse.
+Widget _centerDesktopDialogs(BuildContext context, Widget? child) {
+  final theme = Theme.of(context);
+  if (!Breakpoints.isDesktop(context)) return child!;
+  return Theme(
+    data: theme.copyWith(
+      dialogTheme: theme.dialogTheme.copyWith(alignment: Alignment.center),
+    ),
+    child: child!,
+  );
 }
 
 /// Lets a mouse drag scroll lists too, so horizontal chip rows and carousels

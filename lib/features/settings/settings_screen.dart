@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:go_router/go_router.dart';
+
 import '../../app/app_version.dart';
+import '../../app/router.dart';
 import '../../providers/backend_providers.dart';
 import '../../providers/push_provider.dart';
 import '../../providers/settings_provider.dart';
@@ -339,7 +342,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
     return AppPage(
       title: 'Settings',
-      icon: Icons.settings_outlined,
+      onBack: Breakpoints.isDesktop(context)
+          ? null
+          : () => context.go(AppRoutes.dashboard),
       slivers: [
         SliverPadding(
           padding: const EdgeInsets.symmetric(horizontal: 16),

@@ -16,7 +16,7 @@ import '../../widgets/sheets/assign_agent_sheet.dart';
 import '../../widgets/sheets/todo_list_sheet.dart';
 import '../../widgets/status/status_badge.dart';
 import '../../widgets/status/status_visuals.dart';
-import '../../widgets/task_card.dart';
+import '../../widgets/task_tile.dart';
 import '../todos/todo_lists_view.dart';
 
 /// Tasks tab with two views picked by chips under the header: the agent queue
@@ -53,16 +53,13 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
 
     return AppPage(
       title: 'Tasks',
-      icon: Icons.checklist,
       floatingActionButton: _showLists
           ? FloatingActionButton.extended(
-              key: const ValueKey('new-list'),
               onPressed: _newList,
               icon: const Icon(Icons.playlist_add),
               label: const Text('New list'),
             )
           : FloatingActionButton.extended(
-              key: const ValueKey('new-task'),
               onPressed: () => context.push(AppRoutes.newTask()),
               icon: const Icon(Icons.add),
               label: const Text('New task'),
@@ -319,7 +316,7 @@ class _KanbanColumn extends StatelessWidget {
               ),
             for (final (i, task) in tasks.indexed) ...[
               if (i > 0) const SizedBox(height: 8),
-              TaskCard(task, onTap: () => _showTaskDetails(context, task.id)),
+              TaskTile(task, onTap: () => _showTaskDetails(context, task.id)),
             ],
           ],
         ),
@@ -352,7 +349,7 @@ class _TaskList extends StatelessWidget {
               children: [
                 for (final (i, task) in tasks.indexed) ...[
                   if (i > 0) const SizedBox(height: 8),
-                  TaskCard(
+                  TaskTile(
                     task,
                     onTap: () => _showTaskDetails(context, task.id),
                   ),
@@ -397,7 +394,7 @@ class _DoneSection extends StatelessWidget {
             spacing: 8,
             children: [
               for (final task in done)
-                TaskCard(task, onTap: () => _showTaskDetails(context, task.id)),
+                TaskTile(task, onTap: () => _showTaskDetails(context, task.id)),
             ],
           ),
       ],

@@ -7,16 +7,14 @@ import '../../app/theme.dart';
 import '../../data/models/models.dart';
 import '../../providers/backend_providers.dart';
 import '../../utils/time_format.dart';
-import '../../widgets/agent_card.dart';
+import '../../widgets/agent_tile.dart';
 import '../../widgets/common.dart';
-import '../../widgets/glow.dart';
 import '../../widgets/layout.dart';
-import '../../widgets/page.dart';
 import '../../widgets/sheets/assign_agent_sheet.dart';
 import '../../widgets/sheets/run_command_sheet.dart';
 import '../../widgets/status/status_badge.dart';
 import '../../widgets/status/status_visuals.dart';
-import '../../widgets/task_card.dart';
+import '../../widgets/task_tile.dart';
 
 const _headerPadding = EdgeInsets.fromLTRB(0, 20, 0, 8);
 
@@ -33,77 +31,69 @@ class ProjectDashboardScreen extends ConsumerWidget {
     final project = ref.watch(projectProvider(projectId));
 
     if (project == null) {
-      return AppBackdrop(
-        child: Scaffold(
-          backgroundColor: Colors.transparent,
-          appBar: AppBar(title: const Text('Project')),
-          body: projectsAsync.value == null
-              ? AsyncValueView(
-                  projectsAsync,
-                  data: (_) => const SizedBox.shrink(),
-                )
-              : const ContentWidth(
-                  child: EmptyState(
-                    icon: Icons.folder_off_outlined,
-                    message: 'This project no longer exists on your PC.',
-                  ),
+      return Scaffold(
+        appBar: AppBar(title: const Text('Project')),
+        body: projectsAsync.value == null
+            ? AsyncValueView(
+                projectsAsync,
+                data: (_) => const SizedBox.shrink(),
+              )
+            : const ContentWidth(
+                child: EmptyState(
+                  icon: Icons.folder_off_outlined,
+                  message: 'This project no longer exists on your PC.',
                 ),
-        ),
+              ),
       );
     }
 
-    return AppBackdrop(
-      child: DefaultTabController(
-        length: 3,
-        child: Scaffold(
-          backgroundColor: Colors.transparent,
-          appBar: AppBar(
-            title: Text(project.name, overflow: TextOverflow.ellipsis),
-            actions: [
-              HeaderAction(
-                icon: Icons.person_add,
-                tooltip: 'Assign agent',
-                onPressed: () =>
-                    showAssignAgentSheet(context, projectId: projectId),
+    return DefaultTabController(
+      length: 3,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(project.name, overflow: TextOverflow.ellipsis),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.person_add),
+              tooltip: 'Assign agent',
+              onPressed: () =>
+                  showAssignAgentSheet(context, projectId: projectId),
+            ),
+            const SizedBox(width: 8),
+          ],
+        ),
+        floatingActionButton: FloatingActionButton.extended(
+          onPressed: () => showRunCommandSheet(context, projectId),
+          icon: const Icon(Icons.terminal),
+          label: const Text('Run command'),
+        ),
+        body: SafeArea(
+          top: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ContentWidth(child: _ProjectHeader(project)),
+              ContentWidth(
+                child: TabBar(
+                  isScrollable: true,
+                  tabAlignment: TabAlignment.start,
+                  tabs: [
+                    const Tab(text: 'Overview'),
+                    Tab(text: 'Tests (${project.testRuns.length})'),
+                    const Tab(text: 'History'),
+                  ],
+                ),
               ),
-              const SizedBox(width: 8),
+              Expanded(
+                child: TabBarView(
+                  children: [
+                    _OverviewTab(projectId),
+                    _TestsTab(project),
+                    _HistoryTab(project),
+                  ],
+                ),
+              ),
             ],
-          ),
-          floatingActionButton: FloatingGlow(
-            child: FloatingActionButton.extended(
-              onPressed: () => showRunCommandSheet(context, projectId),
-              icon: const Icon(Icons.terminal),
-              label: const Text('Run command'),
-            ),
-          ),
-          body: SafeArea(
-            top: false,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                ContentWidth(child: _ProjectHeader(project)),
-                ContentWidth(
-                  child: TabBar(
-                    isScrollable: true,
-                    tabAlignment: TabAlignment.start,
-                    tabs: [
-                      const Tab(text: 'Overview'),
-                      Tab(text: 'Tests (${project.testRuns.length})'),
-                      const Tab(text: 'History'),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: TabBarView(
-                    children: [
-                      _OverviewTab(projectId),
-                      _TestsTab(project),
-                      _HistoryTab(project),
-                    ],
-                  ),
-                ),
-              ],
-            ),
           ),
         ),
       ),
@@ -328,7 +318,7 @@ class _OverviewTab extends ConsumerWidget {
           ResponsiveGrid(
             children: [
               for (final agent in agents)
-                AgentCard(agent, key: ValueKey(agent.id), projectId: projectId),
+                AgentTile(agent, key: ValueKey(agent.id), projectId: projectId),
             ],
           ),
         SectionHeader(
@@ -613,7 +603,7 @@ class _HistoryTab extends ConsumerWidget {
           ResponsiveGrid(
             children: [
               for (final task in finished)
-                TaskCard(task, key: ValueKey(task.id), showProject: false),
+                TaskTile(task, key: ValueKey(task.id), showProject: false),
             ],
           ),
         SectionHeader(

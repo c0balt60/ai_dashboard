@@ -227,17 +227,14 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> {
   Widget build(BuildContext context) {
     final agent = ref.watch(agentProvider(widget.agentId));
     if (agent == null) {
-      return AppBackdrop(
-        child: Scaffold(
-          backgroundColor: Colors.transparent,
-          appBar: AppBar(title: const Text('Agent')),
-          body: AsyncValueView(
-            ref.watch(agentsProvider),
-            data: (_) => const Center(
-              child: EmptyState(
-                icon: Icons.smart_toy_outlined,
-                message: 'This agent is no longer available on your PC.',
-              ),
+      return Scaffold(
+        appBar: AppBar(title: const Text('Agent')),
+        body: AsyncValueView(
+          ref.watch(agentsProvider),
+          data: (_) => const Center(
+            child: EmptyState(
+              icon: Icons.smart_toy_outlined,
+              message: 'This agent is no longer available on your PC.',
             ),
           ),
         ),
@@ -282,181 +279,176 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> {
       projectId: projectId,
     );
 
-    return AppBackdrop(
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        appBar: AppBar(
-          centerTitle: true,
-          titleSpacing: 0,
-          title: Semantics(
-            button: true,
-            label: 'Chatting with ${agent.name} in $chatLabel. Switch chat',
-            excludeSemantics: true,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(24),
-              onTap: showChats,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        AgentAvatar(agent, radius: 11),
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: Text(
-                            agent.name,
-                            style: theme.textTheme.titleMedium,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
+    return Scaffold(
+      appBar: AppBar(
+        centerTitle: true,
+        titleSpacing: 0,
+        title: Semantics(
+          button: true,
+          label: 'Chatting with ${agent.name} in $chatLabel. Switch chat',
+          excludeSemantics: true,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(24),
+            onTap: showChats,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AgentAvatar(agent, radius: 11),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          agent.name,
+                          style: theme.textTheme.titleMedium,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                        Icon(
-                          Icons.expand_more,
-                          size: 20,
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ],
-                    ),
-                    Text(
-                      chatLabel,
-                      style: theme.textTheme.labelSmall?.copyWith(
+                      ),
+                      Icon(
+                        Icons.expand_more,
+                        size: 20,
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                    ],
+                  ),
+                  Text(
+                    chatLabel,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
                     ),
-                  ],
-                ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
               ),
             ),
           ),
-          actions: [
-            StatusBadge(agent.status.visual(context)),
-            PopupMenuButton<_ChatAction>(
-              tooltip: 'More',
-              icon: const Icon(Icons.short_text),
-              onSelected: (action) => _onAction(action, agent, chat),
-              itemBuilder: (context) => [
-                const PopupMenuItem(
-                  value: _ChatAction.newChat,
-                  child: _MenuRow(Icons.add_comment_outlined, 'New chat'),
-                ),
-                const PopupMenuItem(
-                  value: _ChatAction.assign,
-                  child: _MenuRow(
-                    Icons.drive_file_move,
-                    'Assign to folder / task',
-                  ),
-                ),
-                if ((projectId ?? agent.projectId) != null)
-                  const PopupMenuItem(
-                    value: _ChatAction.openProject,
-                    child: _MenuRow(Icons.folder_open, 'Open project'),
-                  ),
-                if (chat != null)
-                  const PopupMenuItem(
-                    value: _ChatAction.rename,
-                    child: _MenuRow(Icons.edit_outlined, 'Rename chat'),
-                  ),
-                const PopupMenuItem(
-                  value: _ChatAction.stop,
-                  child: _MenuRow(Icons.stop_circle_outlined, 'Stop agent'),
-                ),
-                if (chatId != null)
-                  const PopupMenuItem(
-                    value: _ChatAction.clear,
-                    child: _MenuRow(Icons.delete_sweep_outlined, 'Clear chat'),
-                  ),
-                if (chat != null && !chat.isDefault)
-                  const PopupMenuItem(
-                    value: _ChatAction.delete,
-                    child: _MenuRow(Icons.delete_outline, 'Delete chat'),
-                  ),
-              ],
-            ),
-          ],
         ),
-        body: SafeArea(
-          top: false,
-          bottom: false,
-          child: Column(
-            children: [
-              ContentWidth(
-                maxWidth: _chatMaxWidth,
-                child: _WorkingBanner(
-                  agent: agent,
-                  expanded: _bannerExpanded && !cramped,
-                  onToggle: () =>
-                      setState(() => _bannerExpanded = !_bannerExpanded),
+        actions: [
+          StatusBadge(agent.status.visual(context)),
+          PopupMenuButton<_ChatAction>(
+            tooltip: 'More',
+            icon: const Icon(Icons.short_text),
+            onSelected: (action) => _onAction(action, agent, chat),
+            itemBuilder: (context) => [
+              const PopupMenuItem(
+                value: _ChatAction.newChat,
+                child: _MenuRow(Icons.add_comment_outlined, 'New chat'),
+              ),
+              const PopupMenuItem(
+                value: _ChatAction.assign,
+                child: _MenuRow(
+                  Icons.drive_file_move,
+                  'Assign to folder / task',
                 ),
               ),
-              Expanded(
-                child: AsyncValueView(
-                  messagesAsync,
-                  data: (messages) => messages.isEmpty
-                      ? _Greeting(agent: agent, project: project, onSend: _send)
-                      : _MessageList(
-                          agent: agent,
-                          chatId: chatId!,
-                          messages: messages,
-                          controller: _scroll,
-                        ),
+              if ((projectId ?? agent.projectId) != null)
+                const PopupMenuItem(
+                  value: _ChatAction.openProject,
+                  child: _MenuRow(Icons.folder_open, 'Open project'),
                 ),
+              if (chat != null)
+                const PopupMenuItem(
+                  value: _ChatAction.rename,
+                  child: _MenuRow(Icons.edit_outlined, 'Rename chat'),
+                ),
+              const PopupMenuItem(
+                value: _ChatAction.stop,
+                child: _MenuRow(Icons.stop_circle_outlined, 'Stop agent'),
               ),
-              if (desktopBusy)
-                const ContentWidth(
-                  maxWidth: _chatMaxWidth,
-                  child: _DesktopBusyBanner(),
+              if (chatId != null)
+                const PopupMenuItem(
+                  value: _ChatAction.clear,
+                  child: _MenuRow(Icons.delete_sweep_outlined, 'Clear chat'),
                 ),
-              if (chatId != null &&
-                  chatId != _dismissedColdChat &&
-                  agent.status != AgentStatus.running &&
-                  _isCold(chat?.context))
-                ContentWidth(
-                  maxWidth: _chatMaxWidth,
-                  child: _ColdCacheBanner(
-                    usedTokens: chat!.context!.usedTokens,
-                    onNewChat: () => _startDraft(projectId),
-                    onCompact:
-                        options?.commands.any((c) => c.name == 'compact') ??
-                            false
-                        ? () => _send('/compact')
-                        : null,
-                    onDismiss: () =>
-                        setState(() => _dismissedColdChat = chatId),
-                  ),
+              if (chat != null && !chat.isDefault)
+                const PopupMenuItem(
+                  value: _ChatAction.delete,
+                  child: _MenuRow(Icons.delete_outline, 'Delete chat'),
                 ),
-              _Composer(
-                hint: messagesAsync.value?.lastOrNull?.isOpenQuestion ?? false
-                    ? 'Or answer in your own words…'
-                    : project == null
-                    ? 'Ask ${agent.name} anything…'
-                    : 'Ask ${agent.name} about ${project.name}…',
-                modelLabel: describeModel(agent, options),
-                context: chat?.context,
-                commands: options?.commands ?? const [],
-                onModel: () => showModelSheet(context, agentId: agent.id),
-                onUsage: () => showUsageSheet(
-                  context,
-                  agentId: agent.id,
-                  chatId: chatId,
-                  onSend: _send,
-                ),
-                onSend: (text, files) => _send(text, files: files),
-                onSwitchAgent: () =>
-                    _showAgentSwitcher(context, agent.id, projectId: projectId),
-                onAssign: () => showAssignAgentSheet(
-                  context,
-                  agentId: agent.id,
-                  projectId: projectId,
-                ),
-                showQuickPrompts: !keyboardOpen,
-              ),
             ],
           ),
+        ],
+      ),
+      body: SafeArea(
+        top: false,
+        bottom: false,
+        child: Column(
+          children: [
+            ContentWidth(
+              maxWidth: _chatMaxWidth,
+              child: _WorkingBanner(
+                agent: agent,
+                expanded: _bannerExpanded && !cramped,
+                onToggle: () =>
+                    setState(() => _bannerExpanded = !_bannerExpanded),
+              ),
+            ),
+            Expanded(
+              child: AsyncValueView(
+                messagesAsync,
+                data: (messages) => messages.isEmpty
+                    ? _Greeting(agent: agent, project: project, onSend: _send)
+                    : _MessageList(
+                        agent: agent,
+                        chatId: chatId!,
+                        messages: messages,
+                        controller: _scroll,
+                      ),
+              ),
+            ),
+            if (desktopBusy)
+              const ContentWidth(
+                maxWidth: _chatMaxWidth,
+                child: _DesktopBusyBanner(),
+              ),
+            if (chatId != null &&
+                chatId != _dismissedColdChat &&
+                agent.status != AgentStatus.running &&
+                _isCold(chat?.context))
+              ContentWidth(
+                maxWidth: _chatMaxWidth,
+                child: _ColdCacheBanner(
+                  usedTokens: chat!.context!.usedTokens,
+                  onNewChat: () => _startDraft(projectId),
+                  onCompact:
+                      options?.commands.any((c) => c.name == 'compact') ?? false
+                      ? () => _send('/compact')
+                      : null,
+                  onDismiss: () => setState(() => _dismissedColdChat = chatId),
+                ),
+              ),
+            _Composer(
+              hint: messagesAsync.value?.lastOrNull?.isOpenQuestion ?? false
+                  ? 'Or answer in your own words…'
+                  : project == null
+                  ? 'Ask ${agent.name} anything…'
+                  : 'Ask ${agent.name} about ${project.name}…',
+              modelLabel: describeModel(agent, options),
+              context: chat?.context,
+              commands: options?.commands ?? const [],
+              onModel: () => showModelSheet(context, agentId: agent.id),
+              onUsage: () => showUsageSheet(
+                context,
+                agentId: agent.id,
+                chatId: chatId,
+                onSend: _send,
+              ),
+              onSend: (text, files) => _send(text, files: files),
+              onSwitchAgent: () =>
+                  _showAgentSwitcher(context, agent.id, projectId: projectId),
+              onAssign: () => showAssignAgentSheet(
+                context,
+                agentId: agent.id,
+                projectId: projectId,
+              ),
+              showQuickPrompts: !keyboardOpen,
+            ),
+          ],
         ),
       ),
     );

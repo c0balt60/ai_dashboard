@@ -9,11 +9,11 @@ import '../../data/models/models.dart';
 import '../../providers/backend_providers.dart';
 import '../../providers/settings_provider.dart';
 import '../../utils/time_format.dart';
-import '../../widgets/agent_card.dart';
+import '../../widgets/agent_tile.dart';
 import '../../widgets/common.dart';
 import '../../widgets/layout.dart';
 import '../../widgets/page.dart';
-import '../../widgets/project_card.dart';
+import '../../widgets/project_tile.dart';
 import '../../widgets/prompt_bar.dart';
 import '../../widgets/status/status_visuals.dart';
 
@@ -36,12 +36,18 @@ class DashboardScreen extends ConsumerWidget {
 
     return AppPage(
       title: 'Dashboard',
-      icon: Icons.home_outlined,
       actions: [
-        HeaderAction(
-          icon: Icons.add,
+        IconButton(
+          icon: const Icon(Icons.add),
           tooltip: 'New task',
           onPressed: () => context.push(AppRoutes.newTask()),
+        ),
+        PopupMenuButton<String>(
+          tooltip: 'More',
+          onSelected: (route) => context.go(route),
+          itemBuilder: (_) => const [
+            PopupMenuItem(value: AppRoutes.settings, child: Text('Settings')),
+          ],
         ),
       ],
       onRefresh: () => ref.refresh(_pingProvider.future),
@@ -437,26 +443,11 @@ class _ActiveAgents extends ConsumerWidget {
             icon: Icons.bedtime_outlined,
             message: 'No agents are running right now.',
           )
-        else if (Breakpoints.isWide(context))
-          _Padded(
-            ResponsiveGrid(children: [for (final a in busy) AgentCard(a)]),
-          )
         else
-          // A Row rather than a fixed-height ListView so cards never clip at
-          // large text scales; there are only ever a handful of agents.
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final (i, agent) in busy.indexed) ...[
-                    if (i > 0) const SizedBox(width: 12),
-                    AgentCard(agent, compact: true),
-                  ],
-                ],
-              ),
+          _Padded(
+            GroupedBlock(
+              grid: true,
+              children: [for (final a in busy) AgentTile(a)],
             ),
           ),
       ],
@@ -488,7 +479,7 @@ class _RecentProjects extends ConsumerWidget {
           )
         else
           _Padded(
-            ResponsiveGrid(children: [for (final p in recent) ProjectCard(p)]),
+            ResponsiveGrid(children: [for (final p in recent) ProjectTile(p)]),
           ),
       ],
     );

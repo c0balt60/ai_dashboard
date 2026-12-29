@@ -20,6 +20,36 @@ Future<T?> showAppSheet<T>({
   );
 }
 
+/// Asks before doing something that can't be undone; true once confirmed.
+Future<bool> confirmAction(
+  BuildContext context, {
+  required String title,
+  required String message,
+  required String action,
+}) async {
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(title),
+      content: Text(message),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(context, true),
+          style: TextButton.styleFrom(
+            foregroundColor: Theme.of(context).colorScheme.error,
+          ),
+          child: Text(action),
+        ),
+      ],
+    ),
+  );
+  return confirmed ?? false;
+}
+
 /// Title row at the top of a sheet, with an optional [trailing] widget. On
 /// desktop, where sheets have no drag handle, it ends in a close button.
 class SheetHeader extends StatelessWidget {

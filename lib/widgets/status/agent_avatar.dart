@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../../app/theme.dart';
 import '../../data/models/models.dart';
-import 'status_dot.dart';
 import 'status_visuals.dart';
 
-/// Agent-type icon inside a ring colored by the agent's status, with a status
-/// dot in the corner.
+/// Agent-type icon inside a ring colored by the agent's status, with the
+/// status icon in the corner.
 class AgentAvatar extends StatelessWidget {
   const AgentAvatar(this.agent, {super.key, this.radius = 22});
 
@@ -40,9 +40,14 @@ class AgentAvatar extends StatelessWidget {
             child: DecoratedBox(
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: scheme.surface,
+                color: AppSurfaces.of(context).card,
               ),
-              child: StatusDot(visual, size: radius * 0.4),
+              child: Icon(
+                visual.icon,
+                size: radius * 0.8,
+                color: visual.color,
+                semanticLabel: visual.label,
+              ),
             ),
           ),
         ],

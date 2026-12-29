@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/models/models.dart';
 import '../../providers/backend_providers.dart';
-import '../../widgets/agent_card.dart';
+import '../../widgets/agent_tile.dart';
 import '../../widgets/common.dart';
 import '../../widgets/layout.dart';
 import '../../widgets/page.dart';
@@ -36,7 +36,6 @@ class _AgentsScreenState extends ConsumerState<AgentsScreen> {
 
     return AppPage(
       title: 'Agents',
-      icon: Icons.smart_toy_outlined,
       slivers: agents == null
           ? [
               SliverFillRemaining(
@@ -97,7 +96,7 @@ class _AgentsScreenState extends ConsumerState<AgentsScreen> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             child: ResponsiveGrid(
-              children: [for (final agent in shown) AgentCard(agent)],
+              children: [for (final agent in shown) AgentTile(agent)],
             ),
           ),
         ),

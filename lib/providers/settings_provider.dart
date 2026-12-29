@@ -135,12 +135,6 @@ class SettingsNotifier extends Notifier<AppSettings> {
     _save('themeMode', mode);
   }
 
-  /// Flips between light and dark based on what is showing now, so the first
-  /// tap while following the system theme always changes something visible.
-  void toggleBrightness(Brightness current) => setThemeMode(
-    current == Brightness.dark ? ThemeMode.light : ThemeMode.dark,
-  );
-
   void setConnectionMode(ConnectionMode mode) {
     state = state.copyWith(connectionMode: mode);
     _save('connectionMode', mode);
