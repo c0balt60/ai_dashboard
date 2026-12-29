@@ -7,6 +7,9 @@ import 'usage.dart';
 ///
 /// [model] and [effort] are what the owner picked for it, null meaning the
 /// CLI's default; [activeModel] is the model the CLI last said it runs on.
+///
+/// [status] and [activity] are about [activeChatId], the chat of its latest
+/// turn, or null when it has had none or the PC server is too old to say.
 class Agent {
   const Agent({
     required this.id,
@@ -24,6 +27,7 @@ class Agent {
     this.effort,
     this.activeModel,
     this.usage,
+    this.activeChatId,
   });
 
   factory Agent.fromJson(Json json) {
@@ -50,6 +54,7 @@ class Agent {
         final Json usage => UsageLimits.fromJson(usage),
         _ => null,
       },
+      activeChatId: json['activeChatId'] as String?,
     );
   }
 
@@ -69,6 +74,7 @@ class Agent {
   final EffortLevel? effort;
   final String? activeModel;
   final UsageLimits? usage;
+  final String? activeChatId;
 
   bool get isBusy =>
       status == AgentStatus.running || status == AgentStatus.waiting;
@@ -92,6 +98,7 @@ class Agent {
     'effort': ?effort?.name,
     'activeModel': ?activeModel,
     if (usage != null) 'usage': usage!.toJson(),
+    'activeChatId': ?activeChatId,
   };
 
   /// Moving the agent to a [projectId] also adds it to [projectIds].
@@ -108,6 +115,7 @@ class Agent {
     EffortLevel? Function()? effort,
     String? activeModel,
     UsageLimits? usage,
+    String? activeChatId,
   }) {
     final newProjectId = projectId != null ? projectId() : this.projectId;
     final ids = projectIds ?? this.projectIds;
@@ -131,6 +139,7 @@ class Agent {
       effort: effort != null ? effort() : this.effort,
       activeModel: activeModel ?? this.activeModel,
       usage: usage ?? this.usage,
+      activeChatId: activeChatId ?? this.activeChatId,
     );
   }
 }

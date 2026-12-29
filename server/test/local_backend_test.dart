@@ -146,6 +146,7 @@ void main() {
 
     await backend.sendPrompt('claude', 'Explain main.dart');
     expect((await agent(backend)).status, AgentStatus.running);
+    expect((await agent(backend)).activeChatId, 'claude');
     final turn = runner.turns.single;
     expect(turn.workingDir, config.projects.single.path);
 

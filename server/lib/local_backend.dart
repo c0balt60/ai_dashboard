@@ -164,6 +164,7 @@ class LocalAgentBackend implements AgentBackend {
         effort: old?.effort,
         activeModel: old?.activeModel,
         usage: old?.usage,
+        activeChatId: old?.activeChatId,
       );
     }
 
@@ -610,6 +611,7 @@ class LocalAgentBackend implements AgentBackend {
         status: AgentStatus.waiting,
         activity: waitingActivity,
         lastActive: DateTime.now(),
+        activeChatId: chatId,
       );
     }
     _notify();
@@ -631,6 +633,7 @@ class LocalAgentBackend implements AgentBackend {
       _agents[agent.id] = now.copyWith(
         status: agent.status,
         activity: agent.activity,
+        activeChatId: agent.activeChatId,
       );
     }
     if (answered.isCompleted) {
@@ -1268,6 +1271,7 @@ class LocalAgentBackend implements AgentBackend {
           : 'Starting "${truncate(task.title, 40)}"',
       currentTaskId: () => task?.id,
       lastActive: now,
+      activeChatId: chatId,
     );
     if (task != null) {
       _putTask(
