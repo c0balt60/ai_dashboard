@@ -1,6 +1,7 @@
 import 'package:agent_core/agent_core.dart';
 import 'package:ai_dashboard/app/app.dart';
 import 'package:ai_dashboard/app/router.dart';
+import 'package:ai_dashboard/app/shell_scaffold.dart';
 import 'package:ai_dashboard/features/agents/agent_chat_screen.dart';
 import 'package:ai_dashboard/features/agents/agents_screen.dart';
 import 'package:ai_dashboard/features/dashboard/dashboard_screen.dart';
@@ -12,7 +13,7 @@ import 'package:ai_dashboard/features/tasks/tasks_screen.dart';
 import 'package:ai_dashboard/features/todos/todo_list_screen.dart';
 import 'package:ai_dashboard/features/todos/todo_lists_view.dart';
 import 'package:ai_dashboard/providers/backend_providers.dart';
-import 'package:ai_dashboard/widgets/page.dart';
+import 'package:ai_dashboard/providers/settings_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,7 +22,6 @@ const _tabs = {
   'Projects': ProjectsScreen,
   'Agents': AgentsScreen,
   'Tasks': TasksScreen,
-  'Settings': SettingsScreen,
   'Dashboard': DashboardScreen,
 };
 
@@ -54,8 +54,9 @@ Future<void> _pumpApp(
   expect(find.byType(DashboardScreen), findsOneWidget);
 }
 
-/// Visits every tab through [navigation], switches the Tasks tab to its
-/// lists and then pushes every full-screen route.
+/// Visits every tab through [navigation] and Settings (from the rail, or the
+/// dashboard's More menu on phones), switches the Tasks tab to its lists and
+/// then pushes every full-screen route.
 Future<void> _visitEverything(WidgetTester tester, Type navigation) async {
   for (final MapEntry(key: label, value: screen) in _tabs.entries) {
     await tester.tap(
@@ -65,11 +66,24 @@ Future<void> _visitEverything(WidgetTester tester, Type navigation) async {
     expect(find.byType(screen), findsOneWidget, reason: label);
   }
 
+  if (navigation == NavigationRail) {
+    await tester.tap(find.text('Settings'));
+  } else {
+    await tester.tap(find.byTooltip('More'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.text('Settings'));
+  }
+  await tester.pump(const Duration(milliseconds: 500));
+  expect(find.byType(SettingsScreen), findsOneWidget);
+
   final router = ProviderScope.containerOf(tester.element(find.byType(App)))
       .read(routerProvider);
 
   router.go(AppRoutes.tasks);
   await tester.pump(const Duration(milliseconds: 500));
+  await tester.ensureVisible(find.text('My lists'));
+  await tester.pump();
   await tester.tap(find.text('My lists'));
   await tester.pump(const Duration(milliseconds: 500));
   expect(find.byType(TodoListsView), findsOneWidget);
@@ -103,13 +117,6 @@ Future<void> _pumpChat(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 100));
 }
 
-/// MaterialApp animates theme changes: one frame starts the animation, the
-/// next lands after it has finished.
-Future<void> _pumpThemeChange(WidgetTester tester) async {
-  await tester.pump();
-  await tester.pump(const Duration(milliseconds: 500));
-}
-
 /// Opens the "New list" sheet from the Tasks tab. Sheets animate in after
 /// the frame that pushes them, so it pumps once more before waiting.
 Future<BottomSheet> _openNewListSheet(WidgetTester tester) async {
@@ -131,14 +138,14 @@ void main() {
   ) async {
     await _pumpApp(tester, physicalSize: const Size(1080, 2340), pixelRatio: 3);
     expect(find.byType(NavigationRail), findsNothing);
-    await _visitEverything(tester, NavigationBar);
+    await _visitEverything(tester, TextTabBar);
   });
 
   testWidgets('wide browser window uses the side rail and renders everything', (
     tester,
   ) async {
     await _pumpApp(tester, physicalSize: const Size(1440, 900), pixelRatio: 1);
-    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.byType(TextTabBar), findsNothing);
     await _visitEverything(tester, NavigationRail);
   });
 
@@ -147,7 +154,7 @@ void main() {
   ) async {
     await _pumpApp(tester, physicalSize: const Size(2745, 1236), pixelRatio: 3);
     expect(find.byType(NavigationRail), findsNothing);
-    await _visitEverything(tester, NavigationBar);
+    await _visitEverything(tester, TextTabBar);
   });
 
   testWidgets('"Ask an agent" opens the chat of the most recent agent', (
@@ -253,6 +260,33 @@ void main() {
       matching: find.byType(Container),
     );
     expect(tester.getRect(output.first).bottom, lessThanOrEqualTo(780 - 48));
+  });
+
+  testWidgets('project tests and history open after scrolling another tab', (
+    tester,
+  ) async {
+    await _pumpApp(tester, physicalSize: const Size(1080, 2340), pixelRatio: 3);
+    ProviderScope.containerOf(tester.element(find.byType(App)))
+        .read(routerProvider)
+        .push(AppRoutes.project('p2'));
+    await tester.pump(const Duration(milliseconds: 500));
+    for (final tab in ['Tests (3)', 'History']) {
+      await tester.dragFrom(const Offset(180, 600), const Offset(0, -500));
+      await tester.pump(const Duration(milliseconds: 500));
+      // The toolbar and tabs stay, and the next tab starts below them.
+      expect(find.byType(BackButton), findsOneWidget);
+      await tester.tap(find.text(tab));
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+      if (tab != 'History') {
+        expect(
+          tester.getTopLeft(find.text('Test runs')).dy,
+          greaterThan(tester.getBottomLeft(find.byType(TabBar)).dy),
+        );
+      }
+    }
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('quick commands can be added and deleted per project', (
@@ -416,6 +450,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Model and effort'), findsOneWidget);
     await tester.tap(find.text('Sonnet'));
+    await tester.ensureVisible(find.text('Max'));
+    await tester.pump();
     await tester.tap(find.text('Max'));
     await tester.pump(const Duration(milliseconds: 100));
     final agent = container.read(agentProvider('a1'))!;
@@ -442,21 +478,39 @@ void main() {
     expect(find.text('Compact now'), findsOneWidget);
   });
 
-  testWidgets('header button toggles between light and dark theme', (
+  for (final mode in [ThemeMode.light, ThemeMode.dark]) {
+    testWidgets('every screen fits at 200% text size in ${mode.name} theme', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await _pumpApp(
+        tester,
+        physicalSize: const Size(1080, 2340),
+        pixelRatio: 3,
+      );
+      ProviderScope.containerOf(tester.element(find.byType(App)))
+          .read(settingsProvider.notifier)
+          .setThemeMode(mode);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await _visitEverything(tester, TextTabBar);
+    });
+  }
+
+  testWidgets('the page title condenses into the toolbar on scroll', (
     tester,
   ) async {
     await _pumpApp(tester, physicalSize: const Size(1080, 2340), pixelRatio: 3);
-    Brightness brightness() =>
-        Theme.of(tester.element(find.byType(DashboardScreen))).brightness;
-
-    expect(brightness(), Brightness.light);
-    await tester.tap(find.byType(ThemeToggleButton));
-    await _pumpThemeChange(tester);
-    expect(brightness(), Brightness.dark);
-
-    await tester.tap(find.byType(ThemeToggleButton));
-    await _pumpThemeChange(tester);
-    expect(brightness(), Brightness.light);
+    final title = find.descendant(
+      of: find.byType(DashboardScreen),
+      matching: find.text('Dashboard'),
+    );
+    final expanded = tester.getSize(title).height;
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -400));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(tester.getSize(title).height, lessThan(expanded));
+    expect(tester.getTopLeft(title).dy, lessThan(56));
   });
 
   testWidgets('sheets show a drag handle on phones', (tester) async {
