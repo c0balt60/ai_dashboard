@@ -3,5 +3,5 @@
 /// See VERSIONING.md.
 library;
 
-const appVersion = '4.0.0';
-const appBuildNumber = 25;
+const appVersion = '5.0.0';
+const appBuildNumber = 26;
