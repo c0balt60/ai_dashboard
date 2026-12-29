@@ -188,8 +188,9 @@ void main() {
       await _pumpChat(tester);
     }
 
-    // Busy, so the prompt stays in the composer.
+    // Busy and nowhere to queue it, so the prompt stays in the composer.
     await pick('agent', 'Codex');
+    await pick('project', 'No project');
     final before = container.read(sessionsProvider).length;
     Object? error;
     await runZonedGuarded(() => send('Tidy the footer'), (e, _) => error = e);
@@ -197,6 +198,22 @@ void main() {
     expect(find.byType(AgentChatScreen), findsNothing);
     expect(find.text('Tidy the footer'), findsOneWidget);
     expect(container.read(sessionsProvider), hasLength(before));
+
+    // With a project it queues as a task for the busy agent.
+    await pick('project', 'ai_dashboard');
+    await send('Sort the imports\nIn every file');
+    expect(find.byType(AgentChatScreen), findsNothing);
+    expect(find.textContaining('starts when Codex is free'), findsOneWidget);
+    final task = container
+        .read(tasksProvider)
+        .value!
+        .singleWhere((t) => t.title == 'Sort the imports');
+    expect(task.state, TaskState.waiting);
+    expect(task.description, 'Sort the imports\nIn every file');
+    // Let the snackbar uncover the composer.
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump(const Duration(seconds: 1));
 
     await pick('agent', 'Codex #2');
     expect(find.text('portfolio-site'), findsOneWidget);
@@ -231,6 +248,74 @@ void main() {
     router.pushReplacement(AppRoutes.agent('a1', chatId: 'c1'));
     await _pumpChat(tester);
     expect(find.byTooltip('Stop agent'), findsOneWidget);
+  });
+
+  testWidgets('messages arriving below keep the place being read', (
+    tester,
+  ) async {
+    await _pumpApp(tester, physicalSize: const Size(1080, 2340), pixelRatio: 3);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(App)),
+    );
+    final backend = container.read(backendProvider);
+    Future<void> add(String text) async {
+      unawaited(backend.sendPrompt('c5', text));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+
+    container.read(routerProvider).push(AppRoutes.agent('a1', chatId: 'c5'));
+    await _pumpChat(tester);
+    for (var i = 0; i < 12; i++) {
+      await add('Marker $i');
+    }
+    final list = find.descendant(
+      of: find.byType(AgentChatScreen),
+      matching: find.byType(CustomScrollView),
+    );
+    await tester.drag(list, const Offset(0, 900));
+    await tester.pump(const Duration(seconds: 1));
+    Finder? shown;
+    for (var i = 0; i < 12; i++) {
+      final marker = find.text('Marker $i').hitTestable();
+      if (marker.evaluate().isNotEmpty) shown = find.text('Marker $i');
+    }
+    final before = tester.getTopLeft(shown!).dy;
+    await add('Short');
+    expect(tester.getTopLeft(shown).dy, moreOrLessEquals(before, epsilon: 1));
+    // Taller than the screen and everything laid out around it.
+    await add(List.filled(120, 'A long line').join('\n'));
+    expect(tester.getTopLeft(shown).dy, moreOrLessEquals(before, epsilon: 1));
+  });
+
+  testWidgets('leaving a written task asks before discarding it', (
+    tester,
+  ) async {
+    await _pumpApp(tester, physicalSize: const Size(1080, 2340), pixelRatio: 3);
+    ProviderScope.containerOf(tester.element(find.byType(App)))
+        .read(routerProvider)
+        .push(AppRoutes.newTask());
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.enterText(find.byType(TextField).first, 'Half an idea');
+    await tester.pump();
+
+    Future<void> back() async {
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+
+    await back();
+    await tester.tap(find.text('Cancel'));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Half an idea'), findsOneWidget);
+    await back();
+    await tester.tap(find.text('Discard'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(NewTaskScreen), findsNothing);
   });
 
   testWidgets('home lists what needs the owner first and searches', (
