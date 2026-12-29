@@ -97,12 +97,18 @@ tool/bump_version.dart      bumps pubspec.yaml and lib/app/app_version.dart toge
 - Keep dependencies minimal. Add a package only when it clearly pays for itself.
 - When unsure of an API, read the source in `%LOCALAPPDATA%\Pub\Cache\hosted\pub.dev\` or `C:\Users\elmtc\flutter\packages\flutter\lib` instead of guessing, and avoid deprecated APIs.
 
-## UI rules (mobile first, web friendly)
+## UI rules (One UI, mobile first, web friendly)
 
-- Tab screens are built with `AppPage` (large title header, round `HeaderAction`s, theme toggle, centering gutter, pull-to-refresh). Don't give them their own Scaffold/AppBar or background; the shell paints `AppBackdrop`.
-- Detail screens use `AppBackdrop(child: Scaffold(backgroundColor: Colors.transparent, ...))`.
-- Cards are borderless on the backdrop (radius 24, `AppSurfaces.card`). Pastel tiles use `AppSurfaces.tint(accent, brightness)`.
-- Anything floating over content (prompt bars, FABs) gets `FloatingGlow` rather than a Material elevation shadow. `AppPage` does this for its FAB and `bottomBar`, and adds a `BottomHaze` behind them.
+The look follows Samsung's [One UI design guidelines](https://developer.samsung.com/one-ui/index.html): titles at the top, controls within thumb reach, related rows in rounded blocks.
+
+- Every screen is an `AppPage` (`lib/widgets/page.dart`): a tall header with a centered title that condenses on scroll, slivers, optional pull-to-refresh, FAB and docked `bottomBar` (which brings its own side padding). Pushed routes get a back button by themselves. Screens with tabs put `CollapsingHeader` into a `NestedScrollView` instead. Only the agent chat keeps a compact `AppBar`, to leave the room to the conversation.
+- At most three header actions, plain `IconButton`s. Everything else goes in a `PopupMenuButton` with the tooltip "More" at the far right, with text-only items.
+- Backgrounds are flat (gray, pure black in dark mode), from the theme. No gradients or glows. `AiOrb` is only the mark for prompting an agent.
+- Related rows go in one `GroupedBlock` under a `SectionHeader` (a small gray subheader), 16dp from the screen edge. Rows are `ListTile`s or the shared `AgentTile`, `ProjectTile` and `TaskTile`, which have no surface of their own. Use `GroupedBlock(grid: true)` for lists that should become a card grid on wide screens. Anything else on the page background is a `Card` (radius `blockRadius`).
+- Switches sit on the right of their row (`SwitchListTile`).
+- Dialogs open at the bottom on phones through the theme. Confirm destructive actions with `confirmAction`.
+- Status is never color alone: always show the `StatusVisual` icon or label too.
+- Everything has to work at 200% text size. Let text wrap (`maxLines: 2` or more, `Wrap` instead of `Row` for badges and metadata) before it is cut off, and never give text a fixed height.
 - From 840dp the shell shows a side rail and content centers at max 1100dp. Card lists go in `ResponsiveGrid`. Keep scroll views full width and center with padding, so the mouse wheel works anywhere. Never wrap a `LayoutBuilder` in `IntrinsicHeight`.
 - Single-column layouts, 16px side padding, touch targets of at least 48dp, and `SafeArea` everywhere.
 - Actions open modal bottom sheets. Open them with `showAppSheet` and start them with a `SheetHeader`: phones get a drag handle, desktop windows (`Breakpoints.isDesktop`) get a close button instead. Sheets add bottom padding from `MediaQuery.viewInsets` so the keyboard never covers inputs.
