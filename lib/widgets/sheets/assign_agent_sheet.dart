@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/theme.dart';
 import '../../data/models/models.dart';
 import '../../providers/backend_providers.dart';
 import '../status/agent_avatar.dart';
@@ -225,23 +226,39 @@ class _AssignAgentSheetState extends ConsumerState<_AssignAgentSheet> {
                 padding: const EdgeInsets.symmetric(horizontal: 16),
               ),
               const SizedBox(height: 8),
-              if (widget.agentId == null)
-                _AgentPicker(
-                  agents: agents,
-                  selectedId: _agentId,
-                  onChanged: _selectAgent,
-                )
-              else if (agent != null)
-                ListTile(
-                  leading: AgentAvatar(agent, radius: 18),
-                  title: Text(agent.type.label),
-                  subtitle: Text(
-                    agent.activity,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  trailing: StatusBadge(agent.status.visual(context)),
+              // A plain Card would vanish on the card-colored sheet.
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Material(
+                  color: scheme.surfaceContainerHigh,
+                  borderRadius: BorderRadius.circular(blockRadius),
+                  clipBehavior: Clip.antiAlias,
+                  child: widget.agentId == null
+                      ? _AgentPicker(
+                          agents: agents,
+                          selectedId: _agentId,
+                          onChanged: _selectAgent,
+                        )
+                      : agent == null
+                      ? null
+                      : ListTile(
+                          leading: AgentAvatar(agent, radius: 18),
+                          title: Text(agent.type.label),
+                          subtitle: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                agent.activity,
+                                maxLines: 3,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: 4),
+                              StatusBadge(agent.status.visual(context)),
+                            ],
+                          ),
+                        ),
                 ),
+              ),
               if (pausesCurrentTask)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
@@ -265,9 +282,19 @@ class _AssignAgentSheetState extends ConsumerState<_AssignAgentSheet> {
                       children: [
                         for (final p in projects)
                           FilterChip(
-                            avatar: const Icon(Icons.folder_outlined, size: 18),
+                            avatar: Icon(
+                              _memberIds.contains(p.id)
+                                  ? Icons.check
+                                  : Icons.folder_outlined,
+                              size: 18,
+                              color: _memberIds.contains(p.id)
+                                  ? scheme.onInverseSurface
+                                  : scheme.onSurfaceVariant,
+                            ),
                             label: Text(
                               p.name,
+                              softWrap: true,
+                              maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                             ),
                             selected: _memberIds.contains(p.id),
@@ -282,6 +309,8 @@ class _AssignAgentSheetState extends ConsumerState<_AssignAgentSheet> {
                       key: ValueKey('${_memberIds.join(',')}|$_projectId'),
                       initialValue: project?.id,
                       isExpanded: true,
+                      isDense: false,
+                      itemHeight: null,
                       decoration: const InputDecoration(
                         labelText: 'Work in now',
                         prefixIcon: Icon(Icons.folder),
@@ -290,6 +319,7 @@ class _AssignAgentSheetState extends ConsumerState<_AssignAgentSheet> {
                         members.isEmpty
                             ? 'Pick a project above first'
                             : 'Keep its current folder',
+                        maxLines: 2,
                       ),
                       items: [
                         for (final p in members)
@@ -297,6 +327,7 @@ class _AssignAgentSheetState extends ConsumerState<_AssignAgentSheet> {
                             value: p.id,
                             child: Text(
                               p.name,
+                              maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
@@ -320,6 +351,7 @@ class _AssignAgentSheetState extends ConsumerState<_AssignAgentSheet> {
                       decoration: const InputDecoration(
                         labelText: 'Working folder',
                         helperText: 'Folder on your PC the agent works in',
+                        helperMaxLines: 3,
                         prefixIcon: Icon(Icons.folder_open),
                       ),
                       onChanged: (_) => setState(() {}),
@@ -330,6 +362,8 @@ class _AssignAgentSheetState extends ConsumerState<_AssignAgentSheet> {
                       key: ValueKey(_projectId),
                       initialValue: taskValue,
                       isExpanded: true,
+                      isDense: false,
+                      itemHeight: null,
                       decoration: const InputDecoration(
                         labelText: 'Task (optional)',
                         prefixIcon: Icon(Icons.checklist),
@@ -344,6 +378,7 @@ class _AssignAgentSheetState extends ConsumerState<_AssignAgentSheet> {
                             value: t.id,
                             child: Text(
                               t.title,
+                              maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
@@ -403,13 +438,13 @@ class _AgentPicker extends StatelessWidget {
               controlAffinity: ListTileControlAffinity.trailing,
               secondary: AgentAvatar(a, radius: 18),
               title: Text(a.name),
-              subtitle: Row(
+              subtitle: Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   StatusBadge(a.status.visual(context), dense: true),
-                  const SizedBox(width: 6),
-                  Flexible(
-                    child: Text(a.type.label, overflow: TextOverflow.ellipsis),
-                  ),
+                  Text(a.type.label),
                 ],
               ),
             ),

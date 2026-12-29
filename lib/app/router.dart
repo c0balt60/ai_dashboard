@@ -1,6 +1,6 @@
-/// App navigation: five bottom-nav tabs (each with its own back stack) and
-/// full-screen routes for a project, an agent chat, a new task and a to-do
-/// list, pushed on the root navigator so they cover the nav bar.
+/// App navigation: the shell's destinations (four tabs plus Settings, each with
+/// its own back stack) and full-screen routes for a project, an agent chat, a new task and a to-do
+/// list, pushed on the root navigator so they cover the tab bar.
 library;
 
 import 'package:flutter/material.dart';

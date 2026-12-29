@@ -11,7 +11,7 @@ Read the contracts you depend on:
 - `packages/agent_core/lib/src/models/` (the app imports them via `lib/data/models/models.dart`)
 - `packages/agent_core/lib/src/backend/agent_backend.dart` (and skim `mock_backend.dart` for behaviour). Actions can throw `BackendException` when connected to the PC.
 - `lib/providers/`
-- `lib/widgets/` (the status widgets, cards and `common.dart`)
+- `lib/widgets/` (`AppPage` in `page.dart`, `GroupedBlock` in `common.dart`, the `AgentTile`/`ProjectTile`/`TaskTile` rows and the status widgets)
 - `lib/app/router.dart` (`AppRoutes`)
 - `lib/utils/time_format.dart`
 

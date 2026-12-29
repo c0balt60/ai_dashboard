@@ -5,6 +5,7 @@ import '../../app/theme.dart';
 import '../../data/models/models.dart';
 import '../../providers/backend_providers.dart';
 import '../../utils/time_format.dart';
+import '../common.dart';
 import '../status/status_visuals.dart';
 import 'app_sheet.dart';
 
@@ -63,15 +64,8 @@ class _UsageSheet extends ConsumerWidget {
       onSend(command);
     }
 
-    Widget section(String title) => Padding(
-      padding: const EdgeInsets.fromLTRB(24, 20, 24, 8),
-      child: Text(
-        title,
-        style: theme.textTheme.titleSmall?.copyWith(
-          color: theme.colorScheme.onSurfaceVariant,
-        ),
-      ),
-    );
+    Widget section(String title) =>
+        SectionHeader(title, padding: const EdgeInsets.fromLTRB(20, 20, 20, 8));
 
     return SafeArea(
       top: false,
@@ -81,7 +75,7 @@ class _UsageSheet extends ConsumerWidget {
         children: [
           SheetHeader(
             'Usage',
-            padding: const EdgeInsets.fromLTRB(24, 0, 16, 0),
+            padding: const EdgeInsets.fromLTRB(20, 0, 16, 0),
             trailing: agent.activeModel == null
                 ? null
                 : Flexible(
@@ -91,7 +85,7 @@ class _UsageSheet extends ConsumerWidget {
                         modelDisplayName(agent.activeModel!) ??
                             agent.activeModel!,
                         style: muted,
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
@@ -105,7 +99,7 @@ class _UsageSheet extends ConsumerWidget {
                 section('Context in this chat'),
                 if (chatContext == null)
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
                     child: Text(
                       chatId == null
                           ? 'Starts filling with the first prompt.'
@@ -126,7 +120,7 @@ class _UsageSheet extends ConsumerWidget {
                 if (commands.contains('compact') ||
                     commands.contains('context'))
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
+                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
                     child: Wrap(
                       spacing: 8,
                       runSpacing: 8,
@@ -148,7 +142,7 @@ class _UsageSheet extends ConsumerWidget {
                     ),
                   ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
                   child: Text(
                     busy
                         ? '${agent.name} is working. Compacting is possible '
@@ -162,7 +156,7 @@ class _UsageSheet extends ConsumerWidget {
                 section('Usage limits'),
                 if (usage == null)
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
                     child: Text(
                       agent.type == AgentType.claudeCode
                           ? 'Shows up once ${agent.name} has run a turn.'
@@ -174,7 +168,7 @@ class _UsageSheet extends ConsumerWidget {
                 else ...[
                   if (usage.limited)
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
                       child: Text(
                         'A limit is reached, so turns are refused until it '
                         'resets.',
@@ -210,7 +204,7 @@ class _UsageSheet extends ConsumerWidget {
                       ),
                   ],
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 4, 24, 0),
+                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
                     child: Text(
                       'Shared by every agent on this account · updated '
                       '${timeAgo(usage.updatedAt)}',
@@ -220,7 +214,7 @@ class _UsageSheet extends ConsumerWidget {
                 ],
                 if (commands.contains('usage'))
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
+                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
                     child: Align(
                       alignment: AlignmentDirectional.centerStart,
                       child: OutlinedButton.icon(
@@ -265,7 +259,7 @@ class _Meter extends StatelessWidget {
     final theme = Theme.of(context);
     final visual = usageVisual(context, fraction);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 4, 24, 8),
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -275,7 +269,7 @@ class _Meter extends StatelessWidget {
                 child: Text(
                   title,
                   style: theme.textTheme.bodyMedium,
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
               ),

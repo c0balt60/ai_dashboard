@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -7,18 +9,17 @@ import '../../app/theme.dart';
 import '../../data/models/models.dart';
 import '../../providers/backend_providers.dart';
 import '../../utils/time_format.dart';
-import '../../widgets/agent_card.dart';
+import '../../widgets/agent_tile.dart';
 import '../../widgets/common.dart';
-import '../../widgets/glow.dart';
 import '../../widgets/layout.dart';
 import '../../widgets/page.dart';
 import '../../widgets/sheets/assign_agent_sheet.dart';
 import '../../widgets/sheets/run_command_sheet.dart';
 import '../../widgets/status/status_badge.dart';
 import '../../widgets/status/status_visuals.dart';
-import '../../widgets/task_card.dart';
+import '../../widgets/task_tile.dart';
 
-const _headerPadding = EdgeInsets.fromLTRB(0, 20, 0, 8);
+const _headerPadding = EdgeInsets.fromLTRB(20, 20, 0, 8);
 
 /// Full-screen view of one project: its agents and tasks, test runs and
 /// history.
@@ -33,75 +34,79 @@ class ProjectDashboardScreen extends ConsumerWidget {
     final project = ref.watch(projectProvider(projectId));
 
     if (project == null) {
-      return AppBackdrop(
-        child: Scaffold(
-          backgroundColor: Colors.transparent,
-          appBar: AppBar(title: const Text('Project')),
-          body: projectsAsync.value == null
-              ? AsyncValueView(
-                  projectsAsync,
-                  data: (_) => const SizedBox.shrink(),
-                )
-              : const ContentWidth(
-                  child: EmptyState(
-                    icon: Icons.folder_off_outlined,
-                    message: 'This project no longer exists on your PC.',
-                  ),
-                ),
-        ),
+      return AppPage(
+        title: 'Project',
+        slivers: [
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: Center(
+              child: projectsAsync.value == null
+                  ? AsyncValueView(
+                      projectsAsync,
+                      data: (_) => const SizedBox.shrink(),
+                    )
+                  : const EmptyState(
+                      icon: Icons.folder_off_outlined,
+                      message: 'This project no longer exists on your PC.',
+                    ),
+            ),
+          ),
+        ],
       );
     }
 
-    return AppBackdrop(
-      child: DefaultTabController(
-        length: 3,
-        child: Scaffold(
-          backgroundColor: Colors.transparent,
-          appBar: AppBar(
-            title: Text(project.name, overflow: TextOverflow.ellipsis),
-            actions: [
-              HeaderAction(
-                icon: Icons.person_add,
-                tooltip: 'Assign agent',
-                onPressed: () =>
-                    showAssignAgentSheet(context, projectId: projectId),
-              ),
-              const SizedBox(width: 8),
-            ],
-          ),
-          floatingActionButton: FloatingGlow(
-            child: FloatingActionButton.extended(
-              onPressed: () => showRunCommandSheet(context, projectId),
-              icon: const Icon(Icons.terminal),
-              label: const Text('Run command'),
-            ),
-          ),
-          body: SafeArea(
-            top: false,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                ContentWidth(child: _ProjectHeader(project)),
-                ContentWidth(
-                  child: TabBar(
+    // Tabs have a fixed height, which has to grow with the text.
+    final tabHeight = math.max(
+      48.0,
+      MediaQuery.textScalerOf(context).scale(16) * 1.5 + 16,
+    );
+
+    return DefaultTabController(
+      length: 3,
+      child: Scaffold(
+        floatingActionButton: FloatingActionButton.extended(
+          onPressed: () => showRunCommandSheet(context, projectId),
+          icon: const Icon(Icons.terminal),
+          label: const Text('Run command'),
+        ),
+        body: SafeArea(
+          bottom: false,
+          child: NestedScrollView(
+            headerSliverBuilder: (context, _) => [
+              SliverOverlapAbsorber(
+                handle: NestedScrollView.sliverOverlapAbsorberHandleFor(
+                  context,
+                ),
+                sliver: CollapsingHeader(
+                  title: project.name,
+                  actions: [
+                    IconButton(
+                      icon: const Icon(Icons.person_add),
+                      tooltip: 'Assign agent',
+                      onPressed: () =>
+                          showAssignAgentSheet(context, projectId: projectId),
+                    ),
+                  ],
+                  tabs: TabBar(
                     isScrollable: true,
                     tabAlignment: TabAlignment.start,
                     tabs: [
-                      const Tab(text: 'Overview'),
-                      Tab(text: 'Tests (${project.testRuns.length})'),
-                      const Tab(text: 'History'),
+                      Tab(text: 'Overview', height: tabHeight),
+                      Tab(
+                        text: 'Tests (${project.testRuns.length})',
+                        height: tabHeight,
+                      ),
+                      Tab(text: 'History', height: tabHeight),
                     ],
                   ),
                 ),
-                Expanded(
-                  child: TabBarView(
-                    children: [
-                      _OverviewTab(projectId),
-                      _TestsTab(project),
-                      _HistoryTab(project),
-                    ],
-                  ),
-                ),
+              ),
+            ],
+            body: TabBarView(
+              children: [
+                _OverviewTab(project),
+                _TestsTab(project),
+                _HistoryTab(project),
               ],
             ),
           ),
@@ -111,20 +116,19 @@ class ProjectDashboardScreen extends ConsumerWidget {
   }
 }
 
-/// Scrolling tab body whose content is centered and capped at [maxWidth],
-/// with room at the bottom for the FAB. The padding grows instead of the list
-/// shrinking, so the whole width still scrolls with a mouse wheel.
+/// Scrolling tab body whose content starts below the pinned headers and is
+/// centered and capped at [maxWidth], with room at the bottom for the FAB. The
+/// padding grows instead of the list shrinking, so the whole width still
+/// scrolls with a mouse wheel.
 class _TabList extends StatelessWidget {
   const _TabList({
     super.key,
     required this.children,
     this.maxWidth = Breakpoints.maxContentWidth,
-    this.top = 0,
   });
 
   final List<Widget> children;
   final double maxWidth;
-  final double top;
 
   @override
   Widget build(BuildContext context) {
@@ -133,9 +137,23 @@ class _TabList extends StatelessWidget {
         final gutter = constraints.maxWidth > maxWidth
             ? (constraints.maxWidth - maxWidth) / 2
             : 0.0;
-        return ListView(
-          padding: EdgeInsets.fromLTRB(16 + gutter, top, 16 + gutter, 96),
-          children: children,
+        return CustomScrollView(
+          slivers: [
+            SliverOverlapInjector(
+              handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context),
+            ),
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(
+                16 + gutter,
+                0,
+                16 + gutter,
+                56 +
+                    MediaQuery.textScalerOf(context).scale(40) +
+                    MediaQuery.paddingOf(context).bottom,
+              ),
+              sliver: SliverList.list(children: children),
+            ),
+          ],
         );
       },
     );
@@ -160,15 +178,38 @@ class _ProjectHeader extends ConsumerWidget {
         .length;
     final run = project.latestTestRun;
     final runVisual = run?.status.visual(context);
+    final tiles = [
+      _SummaryTile(
+        icon: Icons.smart_toy_outlined,
+        label: 'Agents',
+        value: '${agents.length}',
+        caption: '$running running',
+        color: colors.running,
+      ),
+      _SummaryTile(
+        icon: Icons.checklist,
+        label: 'Tasks',
+        value: '${activeTasks + waitingTasks}',
+        caption: '$activeTasks active',
+        color: colors.waiting,
+      ),
+      _SummaryTile(
+        icon: runVisual?.icon ?? Icons.science_outlined,
+        label: 'Tests',
+        value: run == null ? '–' : '${run.passed}/${run.total}',
+        caption: runVisual?.label ?? 'No runs',
+        color: runVisual?.color ?? colors.idle,
+      ),
+    ];
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+      padding: const EdgeInsets.only(top: 16),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
             project.path,
-            maxLines: 2,
+            maxLines: 4,
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.bodySmall?.copyWith(
               fontFamily: 'monospace',
@@ -176,61 +217,34 @@ class _ProjectHeader extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 8),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              InfoChip(project.branch, icon: Icons.call_split),
-              InfoChip(
-                'Active ${timeAgo(project.lastActivity)}',
-                icon: Icons.schedule,
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 640),
-            child: Row(
-              children: [
-                Expanded(
-                  child: _SummaryTile(
-                    icon: Icons.smart_toy_outlined,
-                    label: 'Agents',
-                    value: '${agents.length}',
-                    caption: '$running running',
-                    color: colors.running,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _SummaryTile(
-                    icon: Icons.checklist,
-                    label: 'Tasks',
-                    value: '${activeTasks + waitingTasks}',
-                    caption: '$activeTasks active',
-                    color: colors.waiting,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _SummaryTile(
-                    icon: runVisual?.icon ?? Icons.science_outlined,
-                    label: 'Tests',
-                    value: run == null ? '–' : '${run.passed}/${run.total}',
-                    caption: runVisual?.label ?? 'No runs',
-                    color: runVisual?.color ?? colors.idle,
-                  ),
-                ),
-              ],
+          Text(
+            'Branch ${project.branch} · Active '
+            '${timeAgo(project.lastActivity)}',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
+          const SizedBox(height: 12),
+          // Side by side the tiles are too narrow for large text.
+          if (MediaQuery.textScalerOf(context).scale(10) > 13)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 8,
+              children: tiles,
+            )
+          else
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 8,
+              children: [for (final tile in tiles) Expanded(child: tile)],
+            ),
         ],
       ),
     );
   }
 }
 
-/// Compact pastel tile for the project header, tinted by [color].
+/// Compact tile for the project summary, with its icon in [color].
 class _SummaryTile extends StatelessWidget {
   const _SummaryTile({
     required this.icon,
@@ -254,47 +268,45 @@ class _SummaryTile extends StatelessWidget {
       container: true,
       label: '$label: $value, $caption',
       excludeSemantics: true,
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-        decoration: BoxDecoration(
-          color: AppSurfaces.of(context).tint(color, theme.brightness),
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(icon, size: 16, color: color),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(icon, size: 16, color: color),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      label,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: AlignmentDirectional.centerStart,
-              child: Text(
-                value,
-                style: theme.textTheme.titleLarge?.copyWith(height: 1.1),
+                ],
               ),
-            ),
-            Text(
-              caption,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.labelSmall?.copyWith(color: muted),
-            ),
-          ],
+              const SizedBox(height: 4),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  value,
+                  style: theme.textTheme.titleLarge?.copyWith(height: 1.1),
+                ),
+              ),
+              Text(
+                caption,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelSmall?.copyWith(color: muted),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -302,12 +314,13 @@ class _SummaryTile extends StatelessWidget {
 }
 
 class _OverviewTab extends ConsumerWidget {
-  const _OverviewTab(this.projectId);
+  const _OverviewTab(this.project);
 
-  final String projectId;
+  final Project project;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final projectId = project.id;
     final agents = ref.watch(agentsForProjectProvider(projectId));
     final tasks = ref.watch(tasksForProjectProvider(projectId));
     final current = [
@@ -318,6 +331,7 @@ class _OverviewTab extends ConsumerWidget {
     return _TabList(
       key: const PageStorageKey('project-overview'),
       children: [
+        _ProjectHeader(project),
         SectionHeader('Agents', count: agents.length, padding: _headerPadding),
         if (agents.isEmpty)
           const EmptyState(
@@ -325,10 +339,11 @@ class _OverviewTab extends ConsumerWidget {
             message: 'No agents here yet. Use "Assign agent" to add one.',
           )
         else
-          ResponsiveGrid(
+          GroupedBlock(
+            grid: true,
             children: [
               for (final agent in agents)
-                AgentCard(agent, key: ValueKey(agent.id), projectId: projectId),
+                AgentTile(agent, key: ValueKey(agent.id), projectId: projectId),
             ],
           ),
         SectionHeader(
@@ -342,10 +357,11 @@ class _OverviewTab extends ConsumerWidget {
             message: 'No active or waiting tasks.',
           )
         else
-          ResponsiveGrid(
+          GroupedBlock(
+            grid: true,
             children: [
               for (final task in current)
-                _CurrentTaskCard(task, key: ValueKey(task.id)),
+                _CurrentTaskRow(task, key: ValueKey(task.id)),
             ],
           ),
       ],
@@ -353,8 +369,8 @@ class _OverviewTab extends ConsumerWidget {
   }
 }
 
-class _CurrentTaskCard extends ConsumerWidget {
-  const _CurrentTaskCard(this.task, {super.key});
+class _CurrentTaskRow extends ConsumerWidget {
+  const _CurrentTaskRow(this.task, {super.key});
 
   final AgentTask task;
 
@@ -370,89 +386,85 @@ class _CurrentTaskCard extends ConsumerWidget {
       color: theme.colorScheme.onSurfaceVariant,
     );
 
-    return Card(
-      child: InkWell(
-        onTap: agent == null
-            ? null
-            : () => context.push(
-                AppRoutes.agent(agent.id, projectId: task.projectId),
-              ),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Text(task.title, style: theme.textTheme.titleSmall),
-                  ),
-                  const SizedBox(width: 8),
-                  StatusBadge(visual, dense: true),
-                ],
-              ),
-              const SizedBox(height: 2),
-              Text(
-                agent == null
-                    ? 'Unassigned'
-                    : '(${agent.type.shortLabel}) ${agent.name}',
-                style: muted,
-                overflow: TextOverflow.ellipsis,
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(4),
-                      child: LinearProgressIndicator(
-                        value: task.progress,
-                        minHeight: 8,
-                        color: visual.color,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    '${(task.progress * 100).round()}%',
-                    style: theme.textTheme.labelMedium,
-                  ),
-                ],
-              ),
-              if (task.steps.isNotEmpty) ...[
-                const SizedBox(height: 10),
-                for (final step in task.steps)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 3),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(
-                          step.done
-                              ? Icons.check_box
-                              : Icons.check_box_outline_blank,
-                          size: 18,
-                          color: step.done
-                              ? colors.completed
-                              : theme.colorScheme.outline,
-                          semanticLabel: step.done ? 'Done' : 'Not done',
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            step.title,
-                            style: step.done
-                                ? muted
-                                : theme.textTheme.bodySmall,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+    return InkWell(
+      onTap: agent == null
+          ? null
+          : () => context.push(
+              AppRoutes.agent(agent.id, projectId: task.projectId),
+            ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(task.title, style: theme.textTheme.titleSmall),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                StatusBadge(visual, dense: true),
+                Text(
+                  agent == null
+                      ? 'Unassigned'
+                      : '(${agent.type.shortLabel}) ${agent.name}',
+                  style: muted,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: LinearProgressIndicator(
+                      value: task.progress,
+                      minHeight: 8,
+                      color: visual.color,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  '${(task.progress * 100).round()}%',
+                  style: theme.textTheme.labelMedium,
+                ),
+              ],
+            ),
+            if (task.steps.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              for (final step in task.steps)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        step.done
+                            ? Icons.check_box
+                            : Icons.check_box_outline_blank,
+                        size: 18,
+                        color: step.done
+                            ? colors.completed
+                            : theme.colorScheme.outline,
+                        semanticLabel: step.done ? 'Done' : 'Not done',
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          step.title,
+                          style: step.done ? muted : theme.textTheme.bodySmall,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
             ],
-          ),
+          ],
         ),
       ),
     );
@@ -466,30 +478,34 @@ class _TestsTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (project.testRuns.isEmpty) {
-      return const ContentWidth(
-        child: EmptyState(
-          icon: Icons.science_outlined,
-          message: 'No test runs yet.',
-        ),
-      );
-    }
     return _TabList(
       key: const PageStorageKey('project-tests'),
       maxWidth: 820,
-      top: 12,
       children: [
-        for (final (i, run) in project.testRuns.indexed) ...[
-          if (i > 0) const SizedBox(height: 8),
-          _TestRunCard(run, key: ValueKey(run.id)),
-        ],
+        SectionHeader(
+          'Test runs',
+          count: project.testRuns.length,
+          padding: _headerPadding,
+        ),
+        if (project.testRuns.isEmpty)
+          const EmptyState(
+            icon: Icons.science_outlined,
+            message: 'No test runs yet.',
+          )
+        else
+          GroupedBlock(
+            children: [
+              for (final run in project.testRuns)
+                _TestRunRow(run, key: ValueKey(run.id)),
+            ],
+          ),
       ],
     );
   }
 }
 
-class _TestRunCard extends StatelessWidget {
-  const _TestRunCard(this.run, {super.key});
+class _TestRunRow extends StatelessWidget {
+  const _TestRunRow(this.run, {super.key});
 
   final TestRun run;
 
@@ -502,78 +518,79 @@ class _TestRunCard extends StatelessWidget {
       color: theme.colorScheme.onSurfaceVariant,
     );
 
-    return Card(
-      child: ExpansionTile(
-        shape: const Border(),
-        collapsedShape: const Border(),
-        tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-        leading: run.status == TestStatus.running
-            ? SizedBox.square(
-                dimension: 22,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2.5,
-                  color: visual.color,
-                ),
-              )
-            : Icon(
-                visual.icon,
+    return ExpansionTile(
+      // Without its own slot it reads the list's saved scroll offset as its
+      // expanded state and crashes.
+      key: PageStorageKey('test-run-${run.id}'),
+      shape: const Border(),
+      collapsedShape: const Border(),
+      tilePadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+      leading: run.status == TestStatus.running
+          ? SizedBox.square(
+              dimension: 22,
+              child: CircularProgressIndicator(
+                strokeWidth: 2.5,
                 color: visual.color,
-                semanticLabel: visual.label,
-              ),
-        title: Text(run.suite, style: theme.textTheme.titleSmall),
-        subtitle: Text.rich(
-          TextSpan(
-            style: muted,
-            children: [
-              TextSpan(
-                text: '${run.passed} passed',
-                style: TextStyle(color: colors.completed),
-              ),
-              const TextSpan(text: ' · '),
-              TextSpan(
-                text: '${run.failed} failed',
-                style: run.failed > 0 ? TextStyle(color: colors.failed) : null,
-              ),
-              TextSpan(
-                text: ' · ${formatDuration(run.duration)} · ${timeAgo(run.at)}',
-              ),
-            ],
-          ),
-        ),
-        childrenPadding: const EdgeInsets.only(bottom: 8),
-        expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Divider(height: 1),
-          if (run.failingTests.isEmpty)
-            ListTile(
-              dense: true,
-              leading: Icon(
-                run.status == TestStatus.running
-                    ? Icons.hourglass_top
-                    : Icons.check,
-                size: 18,
-                color: visual.color,
-              ),
-              title: Text(
-                run.status == TestStatus.running
-                    ? 'Still running…'
-                    : 'No failing tests.',
               ),
             )
-          else
-            for (final name in run.failingTests)
-              ListTile(
-                dense: true,
-                leading: Icon(Icons.close, size: 18, color: colors.failed),
-                title: Text(
-                  name,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    fontFamily: 'monospace',
-                  ),
+          : Icon(visual.icon, color: visual.color, semanticLabel: visual.label),
+      title: Text(run.suite, style: theme.textTheme.titleSmall),
+      subtitle: Text.rich(
+        TextSpan(
+          style: muted,
+          children: [
+            TextSpan(
+              text: '${visual.label} · ',
+              style: TextStyle(color: visual.color),
+            ),
+            TextSpan(
+              text: '${run.passed} passed',
+              style: TextStyle(color: colors.completed),
+            ),
+            const TextSpan(text: ' · '),
+            TextSpan(
+              text: '${run.failed} failed',
+              style: run.failed > 0 ? TextStyle(color: colors.failed) : null,
+            ),
+            TextSpan(
+              text: ' · ${formatDuration(run.duration)} · ${timeAgo(run.at)}',
+            ),
+          ],
+        ),
+      ),
+      childrenPadding: const EdgeInsets.only(bottom: 8),
+      expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Divider(height: 1),
+        if (run.failingTests.isEmpty)
+          ListTile(
+            dense: true,
+            leading: Icon(
+              run.status == TestStatus.running
+                  ? Icons.hourglass_top
+                  : Icons.check,
+              size: 18,
+              color: visual.color,
+            ),
+            title: Text(
+              run.status == TestStatus.running
+                  ? 'Still running…'
+                  : 'No failing tests.',
+            ),
+          )
+        else
+          for (final name in run.failingTests)
+            ListTile(
+              dense: true,
+              leading: Icon(Icons.close, size: 18, color: colors.failed),
+              title: Text(
+                name,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  fontFamily: 'monospace',
                 ),
               ),
-        ],
-      ),
+            ),
+      ],
     );
   }
 }
@@ -610,10 +627,11 @@ class _HistoryTab extends ConsumerWidget {
             message: 'No finished tasks yet.',
           )
         else
-          ResponsiveGrid(
+          GroupedBlock(
+            grid: true,
             children: [
               for (final task in finished)
-                TaskCard(task, key: ValueKey(task.id), showProject: false),
+                TaskTile(task, key: ValueKey(task.id), showProject: false),
             ],
           ),
         SectionHeader(
@@ -624,19 +642,8 @@ class _HistoryTab extends ConsumerWidget {
         if (project.log.isEmpty)
           const EmptyState(icon: Icons.history, message: 'No activity yet.')
         else
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Column(
-                children: [
-                  for (final (i, entry) in project.log.indexed) ...[
-                    if (i > 0)
-                      const Divider(height: 1, indent: 56, endIndent: 16),
-                    _LogRow(entry),
-                  ],
-                ],
-              ),
-            ),
+          GroupedBlock(
+            children: [for (final entry in project.log) _LogRow(entry)],
           ),
       ],
     );
@@ -650,7 +657,6 @@ class _LogRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
     final visual = entry.level.visual(context);
     final agent = entry.agentId == null
         ? null
@@ -666,12 +672,8 @@ class _LogRow extends ConsumerWidget {
       ),
       minLeadingWidth: 24,
       title: Text(entry.message),
-      subtitle: Text([?agent?.name, timeAgo(entry.at)].join(' · ')),
-      trailing: Text(
-        clockTime(entry.at),
-        style: theme.textTheme.labelSmall?.copyWith(
-          color: theme.colorScheme.onSurfaceVariant,
-        ),
+      subtitle: Text(
+        [?agent?.name, clockTime(entry.at), timeAgo(entry.at)].join(' · '),
       ),
     );
   }

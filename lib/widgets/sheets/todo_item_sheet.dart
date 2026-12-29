@@ -6,7 +6,6 @@ import '../../app/router.dart';
 import '../../data/models/models.dart';
 import '../../providers/backend_providers.dart';
 import '../../utils/time_format.dart';
-import '../common.dart';
 import '../status/status_visuals.dart';
 import 'app_sheet.dart';
 
@@ -155,13 +154,7 @@ class _TodoItemSheetState extends ConsumerState<_TodoItemSheet> {
   @override
   Widget build(BuildContext context) {
     if (widget.itemId != null && _existing == null) {
-      return const SafeArea(
-        top: false,
-        child: EmptyState(
-          icon: Icons.checklist,
-          message: 'This item no longer exists.',
-        ),
-      );
+      return const SheetNotice('Item', 'This item no longer exists.');
     }
 
     final theme = Theme.of(context);
@@ -176,7 +169,7 @@ class _TodoItemSheetState extends ConsumerState<_TodoItemSheet> {
       child: SafeArea(
         top: false,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
@@ -192,7 +185,7 @@ class _TodoItemSheetState extends ConsumerState<_TodoItemSheet> {
                 decoration: const InputDecoration(
                   labelText: 'What needs doing?',
                   hintText: 'e.g. Ship dark mode',
-                  prefixIcon: Icon(Icons.edit_note),
+                  hintMaxLines: 2,
                 ),
                 onChanged: (_) => setState(() {}),
               ),
@@ -204,7 +197,6 @@ class _TodoItemSheetState extends ConsumerState<_TodoItemSheet> {
                 textCapitalization: TextCapitalization.sentences,
                 decoration: const InputDecoration(
                   labelText: 'Notes (optional)',
-                  prefixIcon: Icon(Icons.notes),
                 ),
               ),
               if (projects.isNotEmpty) ...[
@@ -216,8 +208,19 @@ class _TodoItemSheetState extends ConsumerState<_TodoItemSheet> {
                   children: [
                     for (final p in projects)
                       FilterChip(
-                        avatar: const Icon(Icons.folder_outlined, size: 18),
-                        label: Text(p.name, overflow: TextOverflow.ellipsis),
+                        avatar: Icon(
+                          Icons.folder_outlined,
+                          size: 18,
+                          color: _projectIds.contains(p.id)
+                              ? Theme.of(context).colorScheme.onInverseSurface
+                              : null,
+                        ),
+                        label: Text(
+                          p.name,
+                          maxLines: 2,
+                          softWrap: true,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                         selected: _projectIds.contains(p.id),
                         onSelected: (on) => setState(
                           () => on
@@ -237,8 +240,19 @@ class _TodoItemSheetState extends ConsumerState<_TodoItemSheet> {
                   children: [
                     for (final a in agents)
                       FilterChip(
-                        avatar: Icon(a.type.icon, size: 18),
-                        label: Text(a.name, overflow: TextOverflow.ellipsis),
+                        avatar: Icon(
+                          a.type.icon,
+                          size: 18,
+                          color: _agentIds.contains(a.id)
+                              ? Theme.of(context).colorScheme.onInverseSurface
+                              : null,
+                        ),
+                        label: Text(
+                          a.name,
+                          maxLines: 2,
+                          softWrap: true,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                         selected: _agentIds.contains(a.id),
                         onSelected: (on) => setState(
                           () =>
@@ -281,6 +295,27 @@ class _TodoItemSheetState extends ConsumerState<_TodoItemSheet> {
                 ],
               ),
               const SizedBox(height: 20),
+              if (_existing != null) ...[
+                TextButton.icon(
+                  style: TextButton.styleFrom(
+                    foregroundColor: theme.colorScheme.error,
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                  onPressed: _submitting ? null : _delete,
+                  icon: const Icon(Icons.delete_outline),
+                  label: const Text('Delete item'),
+                ),
+                const SizedBox(height: 8),
+              ],
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                ),
+                onPressed: _canSave ? _sendToAgent : null,
+                icon: const Icon(Icons.send_outlined),
+                label: const Text('Save and send to an agent'),
+              ),
+              const SizedBox(height: 8),
               FilledButton.icon(
                 style: FilledButton.styleFrom(
                   minimumSize: const Size.fromHeight(48),
@@ -294,27 +329,6 @@ class _TodoItemSheetState extends ConsumerState<_TodoItemSheet> {
                     : Icon(_existing == null ? Icons.add : Icons.check),
                 label: Text(_existing == null ? 'Add' : 'Save'),
               ),
-              const SizedBox(height: 8),
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(48),
-                ),
-                onPressed: _canSave ? _sendToAgent : null,
-                icon: const Icon(Icons.send_outlined),
-                label: const Text('Save and send to an agent'),
-              ),
-              if (_existing != null) ...[
-                const SizedBox(height: 8),
-                TextButton.icon(
-                  style: TextButton.styleFrom(
-                    foregroundColor: theme.colorScheme.error,
-                    minimumSize: const Size.fromHeight(48),
-                  ),
-                  onPressed: _submitting ? null : _delete,
-                  icon: const Icon(Icons.delete_outline),
-                  label: const Text('Delete item'),
-                ),
-              ],
             ],
           ),
         ),

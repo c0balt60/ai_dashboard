@@ -9,14 +9,13 @@ import '../../providers/backend_providers.dart';
 import '../../utils/time_format.dart';
 import '../../widgets/attachments.dart';
 import '../../widgets/common.dart';
-import '../../widgets/layout.dart';
 import '../../widgets/page.dart';
 import '../../widgets/sheets/app_sheet.dart';
 import '../../widgets/sheets/assign_agent_sheet.dart';
 import '../../widgets/sheets/todo_list_sheet.dart';
 import '../../widgets/status/status_badge.dart';
 import '../../widgets/status/status_visuals.dart';
-import '../../widgets/task_card.dart';
+import '../../widgets/task_tile.dart';
 import '../todos/todo_lists_view.dart';
 
 /// Tasks tab with two views picked by chips under the header: the agent queue
@@ -53,16 +52,13 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
 
     return AppPage(
       title: 'Tasks',
-      icon: Icons.checklist,
       floatingActionButton: _showLists
           ? FloatingActionButton.extended(
-              key: const ValueKey('new-list'),
               onPressed: _newList,
               icon: const Icon(Icons.playlist_add),
               label: const Text('New list'),
             )
           : FloatingActionButton.extended(
-              key: const ValueKey('new-task'),
               onPressed: () => context.push(AppRoutes.newTask()),
               icon: const Icon(Icons.add),
               label: const Text('New task'),
@@ -131,11 +127,25 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                                     in _openSections.indexed) ...[
                                   if (i > 0) const SizedBox(width: 12),
                                   Expanded(
-                                    child: _KanbanColumn(
-                                      title: title,
-                                      state: state,
-                                      tasks: byState[state] ?? const [],
-                                      emptyText: emptyText,
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        SectionHeader(
+                                          title,
+                                          count: byState[state]?.length ?? 0,
+                                          padding: const EdgeInsets.fromLTRB(
+                                            20,
+                                            0,
+                                            12,
+                                            8,
+                                          ),
+                                        ),
+                                        _TaskGroup(
+                                          tasks: byState[state] ?? const [],
+                                          emptyText: emptyText,
+                                        ),
+                                      ],
                                     ),
                                   ),
                                 ],
@@ -149,9 +159,14 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                               title,
                               count: byState[state]?.length ?? 0,
                             ),
-                            _TaskList(
-                              tasks: byState[state] ?? const [],
-                              emptyText: emptyText,
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                              ),
+                              child: _TaskGroup(
+                                tasks: byState[state] ?? const [],
+                                emptyText: emptyText,
+                              ),
                             ),
                           ],
                         const SizedBox(height: 12),
@@ -168,7 +183,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
   }
 }
 
-/// Horizontally scrolling pastel pills with the task count per group.
+/// Pills with the task count per group.
 class _CountPills extends StatelessWidget {
   const _CountPills({required this.byState, required this.doneCount});
 
@@ -187,19 +202,18 @@ class _CountPills extends StatelessWidget {
       (TaskState.completed.visual(context), doneCount),
     ];
 
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
+    return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Row(
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
         children: [
-          for (final (i, (visual, count)) in pills.indexed) ...[
-            if (i > 0) const SizedBox(width: 8),
+          for (final (i, (visual, count)) in pills.indexed)
             _CountPill(
               visual: visual,
               label: i == pills.length - 1 ? 'Done' : visual.label,
               count: count,
             ),
-          ],
         ],
       ),
     );
@@ -223,7 +237,7 @@ class _CountPill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       decoration: BoxDecoration(
-        color: AppSurfaces.of(context).tint(visual.color, theme.brightness),
+        color: AppSurfaces.of(context).card,
         borderRadius: BorderRadius.circular(999),
       ),
       child: Row(
@@ -231,7 +245,7 @@ class _CountPill extends StatelessWidget {
         children: [
           Icon(visual.icon, size: 16, color: visual.color),
           const SizedBox(width: 6),
-          Text(label, style: theme.textTheme.labelLarge),
+          Flexible(child: Text(label, style: theme.textTheme.labelLarge)),
           const SizedBox(width: 8),
           Text(
             '$count',
@@ -245,125 +259,43 @@ class _CountPill extends StatelessWidget {
   }
 }
 
-/// A rounded pastel column of one task group for the wide kanban layout.
-class _KanbanColumn extends StatelessWidget {
-  const _KanbanColumn({
-    required this.title,
-    required this.state,
+/// The rows of one task group in a rounded block, or its empty text. With
+/// [grid], wide screens lay the tasks out as cards.
+class _TaskGroup extends StatelessWidget {
+  const _TaskGroup({
     required this.tasks,
     required this.emptyText,
+    this.grid = false,
   });
 
-  final String title;
-  final TaskState state;
   final List<AgentTask> tasks;
   final String emptyText;
+  final bool grid;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final visual = state.visual(context);
-
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: AppSurfaces.of(context).tint(visual.color, theme.brightness),
-        borderRadius: BorderRadius.circular(24),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 4, 4, 12),
-              child: Row(
-                children: [
-                  Icon(visual.icon, size: 20, color: visual.color),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      title,
-                      style: theme.textTheme.titleMedium,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppSurfaces.of(context).card,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      '${tasks.length}',
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (tasks.isEmpty)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
-                child: Text(
-                  emptyText,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
-            for (final (i, task) in tasks.indexed) ...[
-              if (i > 0) const SizedBox(height: 8),
-              TaskCard(task, onTap: () => _showTaskDetails(context, task.id)),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Stacked task cards for one group on phones, or its empty text.
-class _TaskList extends StatelessWidget {
-  const _TaskList({required this.tasks, required this.emptyText});
-
-  final List<AgentTask> tasks;
-  final String emptyText;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: tasks.isEmpty
-          ? Text(
+    return GroupedBlock(
+      grid: grid && tasks.isNotEmpty,
+      children: [
+        if (tasks.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            child: Text(
               emptyText,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
-            )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final (i, task) in tasks.indexed) ...[
-                  if (i > 0) const SizedBox(height: 8),
-                  TaskCard(
-                    task,
-                    onTap: () => _showTaskDetails(context, task.id),
-                  ),
-                ],
-              ],
             ),
+          ),
+        for (final task in tasks)
+          TaskTile(task, onTap: () => _showTaskDetails(context, task.id)),
+      ],
     );
   }
 }
 
-/// Collapsible list of completed and failed tasks, a grid on wide screens.
+/// Collapsible list of completed and failed tasks.
 class _DoneSection extends StatelessWidget {
   const _DoneSection({required this.done});
 
@@ -371,12 +303,11 @@ class _DoneSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return ExpansionTile(
       key: const PageStorageKey('tasks-done'),
       shape: const Border(),
       collapsedShape: const Border(),
-      tilePadding: const EdgeInsets.fromLTRB(16, 0, 12, 0),
+      tilePadding: const EdgeInsets.fromLTRB(36, 0, 24, 0),
       childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
       expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
       title: SectionHeader(
@@ -385,21 +316,11 @@ class _DoneSection extends StatelessWidget {
         padding: EdgeInsets.zero,
       ),
       children: [
-        if (done.isEmpty)
-          Text(
-            'Completed and failed tasks show up here.',
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          )
-        else
-          ResponsiveGrid(
-            spacing: 8,
-            children: [
-              for (final task in done)
-                TaskCard(task, onTap: () => _showTaskDetails(context, task.id)),
-            ],
-          ),
+        _TaskGroup(
+          tasks: done,
+          emptyText: 'Completed and failed tasks show up here.',
+          grid: true,
+        ),
       ],
     );
   }
@@ -438,12 +359,7 @@ class _TaskDetailsSheet extends ConsumerWidget {
     final task = ref.watch(taskProvider(taskId));
 
     if (task == null) {
-      return const SafeArea(
-        child: EmptyState(
-          icon: Icons.task_alt,
-          message: 'This task no longer exists.',
-        ),
-      );
+      return const SheetNotice('Task', 'This task no longer exists.');
     }
 
     final visual = task.state.visual(context);
@@ -477,6 +393,18 @@ class _TaskDetailsSheet extends ConsumerWidget {
         task.state == TaskState.backlog || task.state == TaskState.waiting;
     final canBacklog = task.state != TaskState.backlog;
     final isOpen = !task.isDone;
+    final chatLabel = taskChat == null ? 'Open agent chat' : 'Open task chat';
+    void openChat() {
+      final router = GoRouter.of(context);
+      Navigator.pop(context);
+      router.push(
+        AppRoutes.agent(
+          agent!.id,
+          chatId: taskChat?.id,
+          projectId: task.projectId,
+        ),
+      );
+    }
 
     return SafeArea(
       top: false,
@@ -486,13 +414,9 @@ class _TaskDetailsSheet extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            SheetHeader(
-              task.title,
-              trailing: Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: StatusBadge(visual),
-              ),
-            ),
+            SheetHeader(task.title),
+            const SizedBox(height: 8),
+            StatusBadge(visual),
             if (task.description.isNotEmpty) ...[
               const SizedBox(height: 8),
               Text(task.description, style: muted),
@@ -515,30 +439,34 @@ class _TaskDetailsSheet extends ConsumerWidget {
               ),
             ],
             const SizedBox(height: 12),
-            _DetailRow(
-              icon: Icons.folder_outlined,
-              text: project?.name ?? 'Unknown project',
-            ),
-            if (todo != null)
-              _DetailRow(
-                icon: Icons.checklist,
-                text: todo.done
-                    ? 'From your to-do "${todo.title}" · ticked off'
-                    : 'From your to-do "${todo.title}" · ticked off when '
-                          'this task completes',
-              ),
-            _DetailRow(
-              icon: agent?.type.icon ?? Icons.person_off_outlined,
-              text: agent == null
-                  ? 'No agent assigned'
-                  : '${agent.name} (${agent.type.label})',
-            ),
-            _DetailRow(
-              icon: Icons.schedule,
-              text: task.completedAt != null
-                  ? 'Finished ${timeAgo(task.completedAt!)}'
-                  : 'Created ${timeAgo(task.createdAt)} · updated '
-                        '${timeAgo(task.updatedAt)}',
+            _SheetBlock(
+              children: [
+                _DetailRow(
+                  icon: Icons.folder_outlined,
+                  text: project?.name ?? 'Unknown project',
+                ),
+                if (todo != null)
+                  _DetailRow(
+                    icon: Icons.checklist,
+                    text: todo.done
+                        ? 'From your to-do "${todo.title}" · ticked off'
+                        : 'From your to-do "${todo.title}" · ticked off when '
+                              'this task completes',
+                  ),
+                _DetailRow(
+                  icon: agent?.type.icon ?? Icons.person_off_outlined,
+                  text: agent == null
+                      ? 'No agent assigned'
+                      : '${agent.name} (${agent.type.label})',
+                ),
+                _DetailRow(
+                  icon: Icons.schedule,
+                  text: task.completedAt != null
+                      ? 'Finished ${timeAgo(task.completedAt!)}'
+                      : 'Created ${timeAgo(task.createdAt)} · updated '
+                            '${timeAgo(task.updatedAt)}',
+                ),
+              ],
             ),
             const SizedBox(height: 16),
             Row(
@@ -571,46 +499,23 @@ class _TaskDetailsSheet extends ConsumerWidget {
                   style: theme.textTheme.titleMedium,
                 ),
               ),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Column(
-                  children: [
-                    for (final step in task.steps)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        child: Row(
-                          children: [
-                            Icon(
-                              step.done
-                                  ? Icons.check_circle
-                                  : Icons.radio_button_unchecked,
-                              size: 20,
-                              color: step.done ? doneColor : scheme.outline,
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Text(
-                                step.title,
-                                style: step.done
-                                    ? muted?.copyWith(
-                                        decoration: TextDecoration.lineThrough,
-                                      )
-                                    : theme.textTheme.bodyMedium,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
+              _SheetBlock(
+                children: [
+                  for (final step in task.steps)
+                    _DetailRow(
+                      icon: step.done
+                          ? Icons.check_circle
+                          : Icons.radio_button_unchecked,
+                      color: step.done ? doneColor : scheme.outline,
+                      iconLabel: step.done ? 'Done' : 'Not done',
+                      text: step.title,
+                      style: step.done
+                          ? muted?.copyWith(
+                              decoration: TextDecoration.lineThrough,
+                            )
+                          : null,
+                    ),
+                ],
               ),
             ],
             const SizedBox(height: 20),
@@ -618,33 +523,11 @@ class _TaskDetailsSheet extends ConsumerWidget {
               spacing: 8,
               runSpacing: 8,
               children: [
-                if (canAssign)
-                  FilledButton.icon(
-                    onPressed: () => showAssignAgentSheet(
-                      context,
-                      taskId: task.id,
-                      projectId: task.projectId,
-                    ),
-                    icon: const Icon(Icons.person_add_alt),
-                    label: Text(agent == null ? 'Assign agent' : 'Reassign'),
-                  ),
-                if (agent != null)
+                if (agent != null && canAssign)
                   FilledButton.tonalIcon(
-                    onPressed: () {
-                      final router = GoRouter.of(context);
-                      Navigator.pop(context);
-                      router.push(
-                        AppRoutes.agent(
-                          agent.id,
-                          chatId: taskChat?.id,
-                          projectId: task.projectId,
-                        ),
-                      );
-                    },
+                    onPressed: openChat,
                     icon: const Icon(Icons.chat_bubble_outline),
-                    label: Text(
-                      taskChat == null ? 'Open agent chat' : 'Open task chat',
-                    ),
+                    label: Text(chatLabel),
                   ),
                 if (canBacklog)
                   OutlinedButton.icon(
@@ -685,6 +568,34 @@ class _TaskDetailsSheet extends ConsumerWidget {
                   ),
               ],
             ),
+            if (canAssign || agent != null) ...[
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                  onPressed: canAssign
+                      ? () => showAssignAgentSheet(
+                          context,
+                          taskId: task.id,
+                          projectId: task.projectId,
+                        )
+                      : openChat,
+                  icon: Icon(
+                    canAssign
+                        ? Icons.person_add_alt
+                        : Icons.chat_bubble_outline,
+                  ),
+                  label: Text(
+                    canAssign
+                        ? (agent == null ? 'Assign agent' : 'Reassign')
+                        : chatLabel,
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -692,22 +603,61 @@ class _TaskDetailsSheet extends ConsumerWidget {
   }
 }
 
+/// A block inside a sheet, whose own background is already the card color.
+class _SheetBlock extends StatelessWidget {
+  const _SheetBlock({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      color: Theme.of(context).colorScheme.surfaceContainerHigh,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (i, child) in children.indexed) ...[
+            if (i > 0) const Divider(height: 1, indent: 16, endIndent: 16),
+            child,
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 class _DetailRow extends StatelessWidget {
-  const _DetailRow({required this.icon, required this.text});
+  const _DetailRow({
+    required this.icon,
+    required this.text,
+    this.iconLabel,
+    this.color,
+    this.style,
+  });
 
   final IconData icon;
+  final String? iconLabel;
   final String text;
+  final Color? color;
+  final TextStyle? style;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Row(
         children: [
-          Icon(icon, size: 18, color: theme.colorScheme.onSurfaceVariant),
+          Icon(
+            icon,
+            size: 20,
+            semanticLabel: iconLabel,
+            color: color ?? theme.colorScheme.onSurfaceVariant,
+          ),
           const SizedBox(width: 12),
-          Expanded(child: Text(text, style: theme.textTheme.bodyMedium)),
+          Expanded(
+            child: Text(text, style: style ?? theme.textTheme.bodyMedium),
+          ),
         ],
       ),
     );

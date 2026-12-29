@@ -4,8 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/models/models.dart';
 import '../../providers/push_provider.dart';
 import '../../providers/settings_provider.dart';
+import '../../widgets/common.dart';
 
-/// The Notifications card on Android: where push stands, a toggle per event
+/// The Notifications block on Android: where push stands, a toggle per event
 /// and a button that asks the PC for a test notification.
 class PushSettings extends ConsumerStatefulWidget {
   const PushSettings({super.key});
@@ -20,31 +21,18 @@ class _PushSettingsState extends ConsumerState<PushSettings> {
   static const _toggles = [
     (
       PushEvent.failed,
-      Icons.error_outline,
       'Agent or task failed',
       'A task or a chat turn ends with an error',
     ),
-    (
-      PushEvent.completed,
-      Icons.task_alt,
-      'Task completed',
-      'An agent finishes a task',
-    ),
+    (PushEvent.completed, 'Task completed', 'An agent finishes a task'),
     (
       PushEvent.asked,
-      Icons.help_outline,
       'Questions',
       'An agent asks you something before it carries on',
     ),
-    (
-      PushEvent.replied,
-      Icons.chat_bubble_outline,
-      'Chat replies',
-      'An agent answers you in a chat',
-    ),
+    (PushEvent.replied, 'Chat replies', 'An agent answers you in a chat'),
     (
       PushEvent.waiting,
-      Icons.hourglass_empty,
       'Waiting for you',
       'An agent is free for its next instruction',
     ),
@@ -126,57 +114,40 @@ class _PushSettingsState extends ConsumerState<PushSettings> {
       ),
     };
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(statusIcon, size: 20, color: color),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    text,
-                    style: theme.textTheme.bodySmall?.copyWith(color: color),
-                  ),
-                ),
-              ],
-            ),
+    return GroupedBlock(
+      children: [
+        ListTile(
+          leading: Icon(statusIcon, color: color),
+          title: Text(
+            text,
+            style: theme.textTheme.bodyMedium?.copyWith(color: color),
           ),
-          if (push.status == PushStatus.on)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: FilledButton.tonalIcon(
-                  onPressed: _testing ? null : _sendTest,
-                  icon: _testing
-                      ? const SizedBox.square(
-                          dimension: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.send_outlined),
-                  label: const Text('Send a test'),
-                ),
+        ),
+        if (push.status == PushStatus.on)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: FilledButton.tonalIcon(
+                onPressed: _testing ? null : _sendTest,
+                icon: _testing
+                    ? const SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.send_outlined),
+                label: const Text('Send a test'),
               ),
             ),
-          for (final (i, (event, icon, title, subtitle))
-              in _toggles.indexed) ...[
-            if (i > 0) const Divider(height: 1, indent: 72, endIndent: 16),
-            SwitchListTile(
-              secondary: Icon(icon),
-              title: Text(title),
-              subtitle: Text(subtitle),
-              value: notifyOn.contains(event),
-              onChanged: (value) => notifier.setNotify(event, value),
-            ),
-          ],
-        ],
-      ),
+          ),
+        for (final (event, title, subtitle) in _toggles)
+          SwitchListTile(
+            title: Text(title),
+            subtitle: Text(subtitle),
+            value: notifyOn.contains(event),
+            onChanged: (value) => notifier.setNotify(event, value),
+          ),
+      ],
     );
   }
 }

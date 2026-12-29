@@ -127,13 +127,6 @@ class _RunCommandSheetState extends ConsumerState<_RunCommandSheet> {
     final project = ref.watch(projectProvider(widget.projectId));
     final commands = _commands ?? project?.quickCommands ?? const <String>[];
     const mono = TextStyle(fontFamily: 'monospace');
-    // The theme paints unselected chips in the card color, which is also the
-    // sheet color, so these chips need their own fill to stay visible.
-    final chipColor = WidgetStateProperty.resolveWith(
-      (states) => states.contains(WidgetState.disabled)
-          ? scheme.onSurface.withValues(alpha: 0.06)
-          : scheme.surfaceContainerHigh,
-    );
 
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
@@ -150,6 +143,7 @@ class _RunCommandSheetState extends ConsumerState<_RunCommandSheet> {
               if (project != null)
                 Text(
                   project.path,
+                  maxLines: 3,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodySmall?.copyWith(
                     fontFamily: 'monospace',
@@ -197,7 +191,7 @@ class _RunCommandSheetState extends ConsumerState<_RunCommandSheet> {
                         title: Text(
                           command,
                           style: mono,
-                          maxLines: 1,
+                          maxLines: 3,
                           overflow: TextOverflow.ellipsis,
                         ),
                         onTap: () => _editCommand(commands, i),
@@ -239,16 +233,22 @@ class _RunCommandSheetState extends ConsumerState<_RunCommandSheet> {
                   children: [
                     for (final command in commands)
                       ActionChip(
-                        color: chipColor,
                         avatar: const Icon(Icons.bolt, size: 16),
-                        label: Text(command, style: mono),
+                        label: Text(
+                          command,
+                          style: mono,
+                          softWrap: true,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                         onPressed: _running ? null : () => _run(command),
                       ),
                     ActionChip(
-                      color: chipColor,
                       avatar: const Icon(Icons.edit_outlined, size: 16),
                       label: Text(
                         commands.isEmpty ? 'Add quick commands' : 'Edit',
+                        softWrap: true,
+                        maxLines: 2,
                       ),
                       tooltip: 'Edit quick commands',
                       onPressed: project == null
@@ -265,6 +265,21 @@ class _RunCommandSheetState extends ConsumerState<_RunCommandSheet> {
                     color: scheme.error,
                   ),
                 ),
+              ],
+              if (_runs.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text('Output', style: theme.textTheme.titleSmall),
+                    ),
+                    TextButton(
+                      onPressed: _running ? null : () => setState(_runs.clear),
+                      child: const Text('Clear'),
+                    ),
+                  ],
+                ),
+                _OutputBox(runs: _runs, controller: _outputScroll),
               ],
               const SizedBox(height: 12),
               ValueListenableBuilder(
@@ -285,20 +300,6 @@ class _RunCommandSheetState extends ConsumerState<_RunCommandSheet> {
                   label: Text(_running ? 'Running…' : 'Run'),
                 ),
               ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Text('Output', style: theme.textTheme.titleSmall),
-                  const Spacer(),
-                  TextButton(
-                    onPressed: _runs.isEmpty || _running
-                        ? null
-                        : () => setState(_runs.clear),
-                    child: const Text('Clear'),
-                  ),
-                ],
-              ),
-              _OutputBox(runs: _runs, controller: _outputScroll),
             ],
           ),
         ),
@@ -329,6 +330,7 @@ class _CommandDialogState extends State<_CommandDialog> {
   Widget build(BuildContext context) {
     const mono = TextStyle(fontFamily: 'monospace');
     return AlertDialog(
+      scrollable: true,
       title: Text(widget.initial.isEmpty ? 'Add command' : 'Edit command'),
       content: TextField(
         controller: _command,
@@ -394,38 +396,31 @@ class _OutputBox extends StatelessWidget {
           padding: const EdgeInsets.all(12),
           child: SizedBox(
             width: double.infinity,
-            child: runs.isEmpty
-                ? Text(
-                    'Output will appear here.',
-                    style: style.copyWith(color: _dim),
-                  )
-                : SelectableText.rich(
+            child: SelectableText.rich(
+              TextSpan(
+                style: style,
+                children: [
+                  for (final (i, run) in runs.indexed) ...[
+                    if (i > 0) const TextSpan(text: '\n\n'),
                     TextSpan(
-                      style: style,
-                      children: [
-                        for (final (i, run) in runs.indexed) ...[
-                          if (i > 0) const TextSpan(text: '\n\n'),
-                          TextSpan(
-                            text: '\$ ${run.command}\n',
-                            style: const TextStyle(
-                              color: _prompt,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          TextSpan(
-                            text: run.output.isEmpty
-                                ? '(no output)'
-                                : run.output,
-                            style: run.failed
-                                ? const TextStyle(color: _error)
-                                : run.output.isEmpty
-                                ? const TextStyle(color: _dim)
-                                : null,
-                          ),
-                        ],
-                      ],
+                      text: '\$ ${run.command}\n',
+                      style: const TextStyle(
+                        color: _prompt,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
-                  ),
+                    TextSpan(
+                      text: run.output.isEmpty ? '(no output)' : run.output,
+                      style: run.failed
+                          ? const TextStyle(color: _error)
+                          : run.output.isEmpty
+                          ? const TextStyle(color: _dim)
+                          : null,
+                    ),
+                  ],
+                ],
+              ),
+            ),
           ),
         ),
       ),

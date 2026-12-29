@@ -8,7 +8,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../app/theme.dart';
-import 'glow.dart';
 
 /// Gradient ring used as the mark for prompting agents.
 class AiOrb extends StatelessWidget {
@@ -49,7 +48,7 @@ class AiOrb extends StatelessWidget {
   }
 }
 
-/// Rounded card surface for prompt inputs that floats on a soft glow.
+/// Rounded card surface for prompt inputs that floats on a soft shadow.
 /// Tappable when [onTap] is given.
 class PromptBarFrame extends StatelessWidget {
   const PromptBarFrame({
@@ -68,19 +67,18 @@ class PromptBarFrame extends StatelessWidget {
     const shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.all(Radius.circular(28)),
     );
-    return FloatingGlow(
+    return Material(
+      elevation: 2,
+      shadowColor: Theme.of(context).colorScheme.shadow.withValues(alpha: 0.4),
+      color: AppSurfaces.of(context).card,
       shape: shape,
-      child: Material(
-        color: AppSurfaces.of(context).card,
-        shape: shape,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          customBorder: shape,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 56),
-            child: Padding(padding: padding, child: child),
-          ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        customBorder: shape,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: Padding(padding: padding, child: child),
         ),
       ),
     );
@@ -121,7 +119,7 @@ FocusOnKeyEventCallback submitOnEnter(
   };
 }
 
-/// Large, softly tinted greeting that opens an assistant-style screen.
+/// Large greeting that opens an assistant-style screen.
 class PromptGreeting extends StatelessWidget {
   const PromptGreeting(this.text, {super.key});
 
@@ -136,7 +134,7 @@ class PromptGreeting extends StatelessWidget {
       child: Text(
         text,
         style: theme.textTheme.headlineMedium?.copyWith(
-          color: Color.lerp(scheme.onSurfaceVariant, scheme.primary, 0.3),
+          color: scheme.onSurface,
         ),
       ),
     );
@@ -151,8 +149,6 @@ class SuggestionPill extends StatelessWidget {
     required this.leading,
     required this.label,
     required this.onTap,
-    this.caption,
-    this.selected,
   });
 
   /// Shorthand for a pill led by an emoji.
@@ -161,8 +157,6 @@ class SuggestionPill extends StatelessWidget {
     Key? key,
     required String label,
     required VoidCallback onTap,
-    String? caption,
-    bool? selected,
   }) : this(
          key: key,
          leading: ExcludeSemantics(
@@ -170,31 +164,24 @@ class SuggestionPill extends StatelessWidget {
          ),
          label: label,
          onTap: onTap,
-         caption: caption,
-         selected: selected,
        );
 
   final Widget leading;
   final String label;
-  final String? caption;
   final VoidCallback onTap;
-  final bool? selected;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final on = selected ?? false;
-    final foreground = on ? scheme.onInverseSurface : scheme.onSurface;
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(28),
-      side: on ? BorderSide.none : BorderSide(color: scheme.outlineVariant),
+      side: BorderSide(color: scheme.outlineVariant),
     );
     return Semantics(
       button: true,
-      selected: selected,
       child: Material(
-        color: on ? scheme.inverseSurface : AppSurfaces.of(context).card,
+        color: AppSurfaces.of(context).card,
         shape: shape,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -210,23 +197,7 @@ class SuggestionPill extends StatelessWidget {
                   leading,
                   const SizedBox(width: 12),
                   Flexible(
-                    child: Text.rich(
-                      TextSpan(
-                        text: label,
-                        children: [
-                          if (caption != null)
-                            TextSpan(
-                              text: ' · $caption',
-                              style: TextStyle(
-                                color: foreground.withValues(alpha: 0.7),
-                              ),
-                            ),
-                        ],
-                      ),
-                      style: theme.textTheme.bodyLarge?.copyWith(
-                        color: foreground,
-                      ),
-                    ),
+                    child: Text(label, style: theme.textTheme.bodyLarge),
                   ),
                 ],
               ),

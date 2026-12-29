@@ -20,7 +20,6 @@ import '../../widgets/sheets/assign_agent_sheet.dart';
 import '../../widgets/sheets/model_sheet.dart';
 import '../../widgets/sheets/usage_sheet.dart';
 import '../../widgets/status/agent_avatar.dart';
-import '../../widgets/status/status_badge.dart';
 import '../../widgets/status/status_visuals.dart';
 import 'agent_turn_widgets.dart';
 import 'chat_markdown.dart';
@@ -170,24 +169,13 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> {
         }
       case _ChatAction.delete:
         if (chat == null) return;
-        final confirmed = await showDialog<bool>(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: Text('Delete "${chat.displayTitle}"?'),
-            content: const Text('Its messages are deleted too.'),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: const Text('Cancel'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(context, true),
-                child: const Text('Delete'),
-              ),
-            ],
-          ),
+        final confirmed = await confirmAction(
+          context,
+          title: 'Delete "${chat.displayTitle}"?',
+          message: 'Its messages are deleted too.',
+          action: 'Delete',
         );
-        if (confirmed != true) return;
+        if (!confirmed || !mounted) return;
         setState(() {
           _chatId = null;
           _projectId = chat.projectId;
@@ -195,29 +183,16 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> {
         });
         await backend.deleteChat(chat.id);
       case _ChatAction.stop:
-        final confirmed = await showDialog<bool>(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: Text('Stop ${agent.name}?'),
-            content: Text(
-              agent.currentTaskId != null
-                  ? 'The agent goes idle and its current task moves back to '
-                        'the backlog.'
-                  : 'The agent goes idle.',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: const Text('Cancel'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(context, true),
-                child: const Text('Stop'),
-              ),
-            ],
-          ),
+        final confirmed = await confirmAction(
+          context,
+          title: 'Stop ${agent.name}?',
+          message: agent.currentTaskId != null
+              ? 'The agent goes idle and its current task moves back to the '
+                    'backlog.'
+              : 'The agent goes idle.',
+          action: 'Stop',
         );
-        if (confirmed == true) await backend.stopAgent(agent.id);
+        if (confirmed) await backend.stopAgent(agent.id);
       case _ChatAction.clear:
         if (_chatIdOf(chat) case final id?) await backend.clearMessages(id);
     }
@@ -227,17 +202,14 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> {
   Widget build(BuildContext context) {
     final agent = ref.watch(agentProvider(widget.agentId));
     if (agent == null) {
-      return AppBackdrop(
-        child: Scaffold(
-          backgroundColor: Colors.transparent,
-          appBar: AppBar(title: const Text('Agent')),
-          body: AsyncValueView(
-            ref.watch(agentsProvider),
-            data: (_) => const Center(
-              child: EmptyState(
-                icon: Icons.smart_toy_outlined,
-                message: 'This agent is no longer available on your PC.',
-              ),
+      return Scaffold(
+        appBar: AppBar(title: const Text('Agent')),
+        body: AsyncValueView(
+          ref.watch(agentsProvider),
+          data: (_) => const Center(
+            child: EmptyState(
+              icon: Icons.smart_toy_outlined,
+              message: 'This agent is no longer available on your PC.',
             ),
           ),
         ),
@@ -272,6 +244,21 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> {
     // details and the quick prompts next to the messages.
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     final cramped = keyboardOpen || MediaQuery.sizeOf(context).height < 600;
+    final detailsOpen = _bannerExpanded && !cramped;
+    final scaler = MediaQuery.textScalerOf(context);
+    final visibleHeight =
+        MediaQuery.sizeOf(context).height -
+        MediaQuery.viewInsetsOf(context).bottom;
+    // The most the status line and its details take, which the banners and
+    // composer must leave free. An unassigned agent's line wraps freely.
+    final statusLines = agent.projectId == null
+        ? 4
+        : cramped
+        ? 1
+        : 2;
+    final reserved =
+        math.max(48.0, scaler.scale(14) * 1.5 * statusLines + 8) +
+        (detailsOpen ? MediaQuery.sizeOf(context).height * 0.25 : 0);
 
     void showChats() => _showChatSwitcher(
       context,
@@ -282,115 +269,118 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> {
       projectId: projectId,
     );
 
-    return AppBackdrop(
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        appBar: AppBar(
-          centerTitle: true,
-          titleSpacing: 0,
-          title: Semantics(
-            button: true,
-            label: 'Chatting with ${agent.name} in $chatLabel. Switch chat',
-            excludeSemantics: true,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(24),
-              onTap: showChats,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        AgentAvatar(agent, radius: 11),
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: Text(
-                            agent.name,
-                            style: theme.textTheme.titleMedium,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
+    return Scaffold(
+      appBar: AppBar(
+        centerTitle: true,
+        titleSpacing: 0,
+        // AppBar caps the title's text scale at 1.34.
+        toolbarHeight: math.max(
+          56,
+          scaler.clamp(maxScaleFactor: 1.34).scale(40) + 20,
+        ),
+        title: Semantics(
+          button: true,
+          label: 'Chatting with ${agent.name} in $chatLabel. Switch chat',
+          excludeSemantics: true,
+          onTap: showChats,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(24),
+            onTap: showChats,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AgentAvatar(agent, radius: 11),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          agent.name,
+                          style: theme.textTheme.titleMedium,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                        Icon(
-                          Icons.expand_more,
-                          size: 20,
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ],
-                    ),
-                    Text(
-                      chatLabel,
-                      style: theme.textTheme.labelSmall?.copyWith(
+                      ),
+                      Icon(
+                        Icons.expand_more,
+                        size: 20,
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                    ],
+                  ),
+                  Text(
+                    chatLabel,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
                     ),
-                  ],
-                ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
               ),
             ),
           ),
-          actions: [
-            StatusBadge(agent.status.visual(context)),
-            PopupMenuButton<_ChatAction>(
-              tooltip: 'More',
-              icon: const Icon(Icons.short_text),
-              onSelected: (action) => _onAction(action, agent, chat),
-              itemBuilder: (context) => [
-                const PopupMenuItem(
-                  value: _ChatAction.newChat,
-                  child: _MenuRow(Icons.add_comment_outlined, 'New chat'),
-                ),
-                const PopupMenuItem(
-                  value: _ChatAction.assign,
-                  child: _MenuRow(
-                    Icons.drive_file_move,
-                    'Assign to folder / task',
-                  ),
-                ),
-                if ((projectId ?? agent.projectId) != null)
-                  const PopupMenuItem(
-                    value: _ChatAction.openProject,
-                    child: _MenuRow(Icons.folder_open, 'Open project'),
-                  ),
-                if (chat != null)
-                  const PopupMenuItem(
-                    value: _ChatAction.rename,
-                    child: _MenuRow(Icons.edit_outlined, 'Rename chat'),
-                  ),
-                const PopupMenuItem(
-                  value: _ChatAction.stop,
-                  child: _MenuRow(Icons.stop_circle_outlined, 'Stop agent'),
-                ),
-                if (chatId != null)
-                  const PopupMenuItem(
-                    value: _ChatAction.clear,
-                    child: _MenuRow(Icons.delete_sweep_outlined, 'Clear chat'),
-                  ),
-                if (chat != null && !chat.isDefault)
-                  const PopupMenuItem(
-                    value: _ChatAction.delete,
-                    child: _MenuRow(Icons.delete_outline, 'Delete chat'),
-                  ),
-              ],
-            ),
-          ],
         ),
-        body: SafeArea(
-          top: false,
-          bottom: false,
-          child: Column(
+        actions: [
+          PopupMenuButton<_ChatAction>(
+            tooltip: 'More',
+            onSelected: (action) => _onAction(action, agent, chat),
+            itemBuilder: (context) => [
+              const PopupMenuItem(
+                value: _ChatAction.newChat,
+                child: Text('New chat'),
+              ),
+              const PopupMenuItem(
+                value: _ChatAction.assign,
+                child: Text('Assign to folder / task'),
+              ),
+              if ((projectId ?? agent.projectId) != null)
+                const PopupMenuItem(
+                  value: _ChatAction.openProject,
+                  child: Text('Open project'),
+                ),
+              if (chat != null)
+                const PopupMenuItem(
+                  value: _ChatAction.rename,
+                  child: Text('Rename chat'),
+                ),
+              const PopupMenuItem(
+                value: _ChatAction.stop,
+                child: Text('Stop agent'),
+              ),
+              if (chatId != null)
+                const PopupMenuItem(
+                  value: _ChatAction.clear,
+                  child: Text('Clear chat'),
+                ),
+              if (chat != null && !chat.isDefault)
+                const PopupMenuItem(
+                  value: _ChatAction.delete,
+                  child: Text('Delete chat'),
+                ),
+            ],
+          ),
+        ],
+      ),
+      body: SafeArea(
+        top: false,
+        bottom: false,
+        child: LayoutBuilder(
+          builder: (context, constraints) => Column(
             children: [
               ContentWidth(
                 maxWidth: _chatMaxWidth,
                 child: _WorkingBanner(
                   agent: agent,
-                  expanded: _bannerExpanded && !cramped,
-                  onToggle: () =>
-                      setState(() => _bannerExpanded = !_bannerExpanded),
+                  expanded: detailsOpen,
+                  compact: cramped,
+                  onToggle: cramped
+                      ? null
+                      : () =>
+                            setState(() => _bannerExpanded = !_bannerExpanded),
                 ),
               ),
               Expanded(
@@ -406,77 +396,95 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> {
                         ),
                 ),
               ),
-              if (desktopBusy)
-                const ContentWidth(
-                  maxWidth: _chatMaxWidth,
-                  child: _DesktopBusyBanner(),
+              // At large text sizes with the keyboard up, the banners and
+              // composer can be taller than the screen, so they scroll with
+              // the composer's bottom edge kept in view.
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: math.max(0, constraints.maxHeight - reserved),
                 ),
-              if (chatId != null &&
-                  chatId != _dismissedColdChat &&
-                  agent.status != AgentStatus.running &&
-                  _isCold(chat?.context))
-                ContentWidth(
-                  maxWidth: _chatMaxWidth,
-                  child: _ColdCacheBanner(
-                    usedTokens: chat!.context!.usedTokens,
-                    onNewChat: () => _startDraft(projectId),
-                    onCompact:
-                        options?.commands.any((c) => c.name == 'compact') ??
-                            false
-                        ? () => _send('/compact')
-                        : null,
-                    onDismiss: () =>
-                        setState(() => _dismissedColdChat = chatId),
+                child: SingleChildScrollView(
+                  reverse: true,
+                  child: Column(
+                    children: [
+                      if (!detailsOpen)
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxHeight: visibleHeight * 0.3,
+                          ),
+                          child: SingleChildScrollView(
+                            child: Column(
+                              children: [
+                                if (desktopBusy)
+                                  const ContentWidth(
+                                    maxWidth: _chatMaxWidth,
+                                    child: _DesktopBusyBanner(),
+                                  ),
+                                if (chatId != null &&
+                                    chatId != _dismissedColdChat &&
+                                    agent.status != AgentStatus.running &&
+                                    _isCold(chat?.context))
+                                  ContentWidth(
+                                    maxWidth: _chatMaxWidth,
+                                    child: _ColdCacheBanner(
+                                      usedTokens: chat!.context!.usedTokens,
+                                      onNewChat: () => _startDraft(projectId),
+                                      onCompact:
+                                          options?.commands.any(
+                                                (c) => c.name == 'compact',
+                                              ) ??
+                                              false
+                                          ? () => _send('/compact')
+                                          : null,
+                                      onDismiss: () => setState(
+                                        () => _dismissedColdChat = chatId,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      _Composer(
+                        hint:
+                            messagesAsync.value?.lastOrNull?.isOpenQuestion ??
+                                false
+                            ? 'Or answer in your own words…'
+                            : project == null
+                            ? 'Ask ${agent.name} anything…'
+                            : 'Ask ${agent.name} about ${project.name}…',
+                        modelLabel: describeModel(agent, options),
+                        context: chat?.context,
+                        commands: options?.commands ?? const [],
+                        onModel: () =>
+                            showModelSheet(context, agentId: agent.id),
+                        onUsage: () => showUsageSheet(
+                          context,
+                          agentId: agent.id,
+                          chatId: chatId,
+                          onSend: _send,
+                        ),
+                        onSend: (text, files) => _send(text, files: files),
+                        onSwitchAgent: () => _showAgentSwitcher(
+                          context,
+                          agent.id,
+                          projectId: projectId,
+                        ),
+                        onAssign: () => showAssignAgentSheet(
+                          context,
+                          agentId: agent.id,
+                          projectId: projectId,
+                        ),
+                        showQuickPrompts: !keyboardOpen,
+                      ),
+                    ],
                   ),
                 ),
-              _Composer(
-                hint: messagesAsync.value?.lastOrNull?.isOpenQuestion ?? false
-                    ? 'Or answer in your own words…'
-                    : project == null
-                    ? 'Ask ${agent.name} anything…'
-                    : 'Ask ${agent.name} about ${project.name}…',
-                modelLabel: describeModel(agent, options),
-                context: chat?.context,
-                commands: options?.commands ?? const [],
-                onModel: () => showModelSheet(context, agentId: agent.id),
-                onUsage: () => showUsageSheet(
-                  context,
-                  agentId: agent.id,
-                  chatId: chatId,
-                  onSend: _send,
-                ),
-                onSend: (text, files) => _send(text, files: files),
-                onSwitchAgent: () =>
-                    _showAgentSwitcher(context, agent.id, projectId: projectId),
-                onAssign: () => showAssignAgentSheet(
-                  context,
-                  agentId: agent.id,
-                  projectId: projectId,
-                ),
-                showQuickPrompts: !keyboardOpen,
               ),
             ],
           ),
         ),
       ),
-    );
-  }
-}
-
-class _MenuRow extends StatelessWidget {
-  const _MenuRow(this.icon, this.label);
-
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Icon(icon, size: 20),
-        const SizedBox(width: 12),
-        Flexible(child: Text(label)),
-      ],
     );
   }
 }
@@ -541,7 +549,7 @@ class _ColdCacheBanner extends StatelessWidget {
         color: AppSurfaces.of(context).tint(accent, theme.brightness),
         borderRadius: BorderRadius.circular(24),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 4, 8),
+          padding: const EdgeInsets.fromLTRB(16, 12, 4, 8),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -556,11 +564,6 @@ class _ColdCacheBanner extends StatelessWidget {
                       style: theme.textTheme.bodyMedium,
                     ),
                   ),
-                  IconButton(
-                    tooltip: 'Send anyway',
-                    onPressed: onDismiss,
-                    icon: const Icon(Icons.close),
-                  ),
                 ],
               ),
               Padding(
@@ -569,6 +572,10 @@ class _ColdCacheBanner extends StatelessWidget {
                   alignment: WrapAlignment.end,
                   spacing: 8,
                   children: [
+                    TextButton(
+                      onPressed: onDismiss,
+                      child: const Text('Send anyway'),
+                    ),
                     if (onCompact != null)
                       OutlinedButton(
                         onPressed: onCompact,
@@ -589,24 +596,30 @@ class _ColdCacheBanner extends StatelessWidget {
   }
 }
 
-/// Rounded pastel card showing the agent's folder, branch and current task,
-/// or an Assign prompt when it has no project yet.
+/// One line under the app bar with the agent's status and what it works on,
+/// expanding to its folder, branch, task, progress and activity. Without a
+/// project it offers to assign one.
 class _WorkingBanner extends ConsumerWidget {
   const _WorkingBanner({
     required this.agent,
     required this.expanded,
+    required this.compact,
     required this.onToggle,
   });
 
   final Agent agent;
   final bool expanded;
-  final VoidCallback onToggle;
+
+  /// Keeps the line to one row when height is short.
+  final bool compact;
+
+  /// Null while there is no room for the details.
+  final VoidCallback? onToggle;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final surfaces = AppSurfaces.of(context);
     final project = agent.projectId == null
         ? null
         : ref.watch(projectProvider(agent.projectId!));
@@ -617,102 +630,80 @@ class _WorkingBanner extends ConsumerWidget {
       color: scheme.onSurfaceVariant,
     );
     final accent = task?.state.visual(context).color ?? scheme.primary;
-
-    Widget card(Widget child) => Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Material(
-        color: surfaces.tint(accent, theme.brightness),
-        borderRadius: BorderRadius.circular(24),
-        clipBehavior: Clip.antiAlias,
-        child: child,
-      ),
-    );
-
-    if (project == null) {
-      return card(
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
-          child: Row(
-            children: [
-              Icon(Icons.folder_off, color: scheme.onSurfaceVariant),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  'Not assigned to a project folder yet',
-                  style: theme.textTheme.bodyMedium,
-                ),
-              ),
-              FilledButton.tonal(
-                onPressed: () =>
-                    showAssignAgentSheet(context, agentId: agent.id),
-                child: const Text('Assign'),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    final summary = task == null
+    final status = agent.status.visual(context);
+    final work = project == null
+        ? 'Not assigned to a project'
+        : expanded || task == null
         ? project.name
         : '${project.name} · ${task.title}';
 
-    return card(
-      Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          InkWell(
-            onTap: onToggle,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 48),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
-                child: Row(
+    final line = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 12, 4),
+        child: Row(
+          children: [
+            Icon(status.icon, size: 20, color: status.color),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text.rich(
+                TextSpan(
                   children: [
-                    Icon(Icons.work_outline, size: 20, color: accent),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Currently working on',
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                          Text(
-                            expanded ? project.name : summary,
-                            style: theme.textTheme.titleSmall,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
-                      ),
+                    TextSpan(
+                      text: status.label,
+                      style: TextStyle(color: status.color),
                     ),
-                    AnimatedRotation(
-                      turns: expanded ? 0.5 : 0,
-                      duration: const Duration(milliseconds: 200),
-                      child: Icon(
-                        Icons.expand_more,
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
+                    TextSpan(text: ' · $work'),
                   ],
                 ),
+                style: theme.textTheme.titleSmall,
+                maxLines: project == null
+                    ? null
+                    : compact
+                    ? 1
+                    : 2,
+                overflow: project == null ? null : TextOverflow.ellipsis,
               ),
             ),
-          ),
-          AnimatedSize(
-            duration: const Duration(milliseconds: 200),
-            curve: Curves.easeOut,
-            alignment: Alignment.topCenter,
-            child: !expanded
-                ? const SizedBox(width: double.infinity)
-                : Padding(
-                    padding: const EdgeInsets.fromLTRB(48, 0, 16, 14),
+            if (project == null)
+              TextButton(
+                onPressed: () =>
+                    showAssignAgentSheet(context, agentId: agent.id),
+                child: const Text('Assign'),
+              )
+            else if (onToggle != null)
+              AnimatedRotation(
+                turns: expanded ? 0.5 : 0,
+                duration: const Duration(milliseconds: 200),
+                child: Icon(Icons.expand_more, color: scheme.onSurfaceVariant),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (project == null) return line;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Semantics(
+          expanded: onToggle == null ? null : expanded,
+          child: InkWell(onTap: onToggle, child: line),
+        ),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOut,
+          alignment: Alignment.topCenter,
+          child: !expanded
+              ? const SizedBox(width: double.infinity)
+              : ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: MediaQuery.sizeOf(context).height * 0.25,
+                  ),
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(44, 0, 16, 12),
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Text(
                           agent.workingDir ?? project.path,
@@ -722,7 +713,13 @@ class _WorkingBanner extends ConsumerWidget {
                         ),
                         if (agent.branch != null) ...[
                           const SizedBox(height: 6),
-                          InfoChip(agent.branch!, icon: Icons.call_split),
+                          Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: InfoChip(
+                              agent.branch!,
+                              icon: Icons.call_split,
+                            ),
+                          ),
                         ],
                         if (task != null) ...[
                           const SizedBox(height: 10),
@@ -766,9 +763,9 @@ class _WorkingBanner extends ConsumerWidget {
                       ],
                     ),
                   ),
-          ),
-        ],
-      ),
+                ),
+        ),
+      ],
     );
   }
 }
@@ -806,7 +803,7 @@ Future<void> _showChatSwitcher(
         }
 
         Widget section(String title, {required VoidCallback onAdd}) => Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 4, 0),
+          padding: const EdgeInsets.fromLTRB(20, 12, 4, 0),
           child: Row(
             children: [
               Expanded(
@@ -815,7 +812,7 @@ Future<void> _showChatSwitcher(
                   style: theme.textTheme.titleSmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
@@ -835,13 +832,20 @@ Future<void> _showChatSwitcher(
           ),
           title: Text(
             chat.isDefault ? 'General' : chat.displayTitle,
-            maxLines: 1,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
           ),
           subtitle: Text('Active ${timeAgo(chat.updatedAt)}'),
           trailing: chat.id == currentChatId ? const Icon(Icons.check) : null,
           onTap: () => pick(() => onOpen(chat.id)),
         );
+
+        List<Widget> rows(Iterable<AgentChat> list) => [
+          for (final (i, chat) in list.indexed) ...[
+            if (i > 0) const Divider(height: 1, indent: 20, endIndent: 20),
+            tile(chat),
+          ],
+        ];
 
         return SafeArea(
           top: false,
@@ -851,7 +855,7 @@ Future<void> _showChatSwitcher(
             children: [
               SheetHeader(
                 'Chats with ${agent.name}',
-                padding: const EdgeInsets.fromLTRB(24, 0, 16, 0),
+                padding: const EdgeInsets.fromLTRB(20, 0, 8, 0),
                 trailing: TextButton.icon(
                   onPressed: () => pick(
                     () => _showAgentSwitcher(
@@ -867,17 +871,16 @@ Future<void> _showChatSwitcher(
               Flexible(
                 child: ListView(
                   shrinkWrap: true,
-                  padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
+                  padding: const EdgeInsets.only(bottom: 16),
                   children: [
                     section('General', onAdd: () => onNew(null)),
-                    for (final c in general) tile(c),
+                    ...rows(general),
                     for (final id in projectIds) ...[
                       section(
                         ref.watch(projectProvider(id))?.name ?? 'Project',
                         onAdd: () => onNew(id),
                       ),
-                      for (final c in chats.where((c) => c.projectId == id))
-                        tile(c),
+                      ...rows(chats.where((c) => c.projectId == id)),
                       if (!chats.any((c) => c.projectId == id))
                         ListTile(
                           leading: const Icon(Icons.chat_bubble_outline),
@@ -961,12 +964,12 @@ Future<void> _showAgentSwitcher(
             children: [
               const SheetHeader(
                 'Chat with',
-                padding: EdgeInsets.fromLTRB(24, 0, 16, 8),
+                padding: EdgeInsets.fromLTRB(20, 0, 16, 8),
               ),
               Flexible(
                 child: ListView(
                   shrinkWrap: true,
-                  padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
+                  padding: const EdgeInsets.only(bottom: 16),
                   children: [
                     for (final agent in agents)
                       ListTile(
@@ -974,19 +977,18 @@ Future<void> _showAgentSwitcher(
                         leading: AgentAvatar(agent, radius: 16),
                         title: Text(
                           agent.name,
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         ),
                         subtitle: Text(
+                          '${agent.status.visual(context).label} · '
                           '${agent.type.label} · ${agent.activity}',
-                          maxLines: 1,
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         ),
                         trailing: agent.id == currentId
                             ? const Icon(Icons.check)
-                            : StatusBadge(
-                                agent.status.visual(context),
-                                dense: true,
-                              ),
+                            : null,
                         onTap: () {
                           Navigator.pop(sheetContext);
                           if (agent.id != currentId) {
@@ -1210,7 +1212,7 @@ class _MessageBubble extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(
             color: surfaces.card,
-            borderRadius: BorderRadius.circular(999),
+            borderRadius: BorderRadius.circular(22),
           ),
           child: Text(
             '${message.text} · ${clockTime(message.at)}',
@@ -1226,8 +1228,8 @@ class _MessageBubble extends StatelessWidget {
     final isUser = message.role == MessageRole.user;
     final background = isUser ? scheme.primary : surfaces.card;
     final foreground = isUser ? scheme.onPrimary : scheme.onSurface;
-    const radius = Radius.circular(20);
-    const tail = Radius.circular(4);
+    const radius = Radius.circular(22);
+    const tail = Radius.circular(6);
 
     final bubble = ConstrainedBox(
       constraints: BoxConstraints(maxWidth: maxWidth),
@@ -1389,10 +1391,10 @@ class _TypingIndicatorState extends State<_TypingIndicator>
             decoration: BoxDecoration(
               color: AppSurfaces.of(context).card,
               borderRadius: const BorderRadius.only(
-                topLeft: Radius.circular(20),
-                topRight: Radius.circular(20),
-                bottomRight: Radius.circular(20),
-                bottomLeft: Radius.circular(4),
+                topLeft: Radius.circular(22),
+                topRight: Radius.circular(22),
+                bottomRight: Radius.circular(22),
+                bottomLeft: Radius.circular(6),
               ),
             ),
             child: Semantics(
@@ -1430,13 +1432,13 @@ class _TypingIndicatorState extends State<_TypingIndicator>
   }
 }
 
-/// Quick-prompt chips above a large rounded composer card: attached files and
-/// the message field on top, then a round "+" (attach files, take a photo or
-/// assign) and slash-command buttons, the model and effort picker, the context meter and the send
-/// button. Typing `/` lists the agent's slash commands above the card. On
-/// desktop and web, Enter sends and Shift+Enter inserts a newline; on phones
-/// Enter always inserts a newline. Files pasted or dropped on the page are
-/// attached too.
+/// Quick-prompt chips above a rounded composer card: attached files, then
+/// "+" (attach files, take a photo or assign), the message field and send, and
+/// under them a quiet line with the slash-command button, the model and effort
+/// picker and the context meter. Typing `/` lists the agent's slash commands
+/// above the card. On desktop and web, Enter sends and Shift+Enter inserts a
+/// newline; on phones Enter always inserts a newline. Files pasted or dropped
+/// on the page are attached too.
 class _Composer extends StatefulWidget {
   const _Composer({
     required this.hint,
@@ -1584,9 +1586,6 @@ class _ComposerState extends State<_Composer> {
     final chipLabel = theme.textTheme.titleSmall?.copyWith(
       color: scheme.onSurface,
     );
-    final outlined = IconButton.styleFrom(
-      side: BorderSide(color: scheme.outlineVariant),
-    );
 
     return FileDropTarget(
       onFiles: _attach,
@@ -1664,32 +1663,10 @@ class _ComposerState extends State<_Composer> {
                                 padding: EdgeInsets.fromLTRB(12, 8, 12, 0),
                                 child: LinearProgressIndicator(),
                               ),
-                            TextField(
-                              controller: _controller,
-                              focusNode: _focus,
-                              minLines: 1,
-                              maxLines: 5,
-                              keyboardType: TextInputType.multiline,
-                              textCapitalization: TextCapitalization.sentences,
-                              style: theme.textTheme.bodyLarge,
-                              decoration: InputDecoration(
-                                hintText: widget.hint,
-                                border: InputBorder.none,
-                                enabledBorder: InputBorder.none,
-                                focusedBorder: InputBorder.none,
-                                filled: false,
-                                contentPadding: const EdgeInsets.fromLTRB(
-                                  12,
-                                  12,
-                                  12,
-                                  8,
-                                ),
-                              ),
-                            ),
                             Row(
+                              crossAxisAlignment: CrossAxisAlignment.end,
                               children: [
                                 AttachButton(
-                                  style: outlined,
                                   icon: Icons.add,
                                   tooltip: 'Attach or assign',
                                   onFiles: _attach,
@@ -1705,15 +1682,65 @@ class _ComposerState extends State<_Composer> {
                                     ),
                                   ],
                                 ),
+                                Expanded(
+                                  child: TextField(
+                                    controller: _controller,
+                                    focusNode: _focus,
+                                    minLines: 1,
+                                    maxLines:
+                                        MediaQuery.textScalerOf(context)
+                                                .scale(16) >
+                                            24
+                                        ? 3
+                                        : 5,
+                                    keyboardType: TextInputType.multiline,
+                                    textCapitalization:
+                                        TextCapitalization.sentences,
+                                    style: theme.textTheme.bodyLarge,
+                                    decoration: InputDecoration(
+                                      hintText: widget.hint,
+                                      hintMaxLines: 2,
+                                      border: InputBorder.none,
+                                      enabledBorder: InputBorder.none,
+                                      focusedBorder: InputBorder.none,
+                                      filled: false,
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 12,
+                                          ),
+                                    ),
+                                  ),
+                                ),
+                                ValueListenableBuilder(
+                                  valueListenable: _controller,
+                                  builder: (context, value, _) =>
+                                      IconButton.filled(
+                                        tooltip: enterSubmitsPrompt
+                                            ? 'Send (Enter)'
+                                            : 'Send',
+                                        onPressed:
+                                            _uploading ||
+                                                value.text.trim().isEmpty &&
+                                                    _files.isEmpty
+                                            ? null
+                                            : _submit,
+                                        icon: const Icon(Icons.arrow_upward),
+                                      ),
+                                ),
+                              ],
+                            ),
+                            Row(
+                              children: [
                                 if (widget.commands.isNotEmpty)
-                                  IconButton.outlined(
-                                    style: outlined,
+                                  IconButton(
                                     tooltip: 'Slash commands',
+                                    color: scheme.onSurfaceVariant,
                                     onPressed: _startCommand,
                                     icon: const Text(
                                       '/',
                                       style: TextStyle(
-                                        fontSize: 20,
+                                        fontSize: 18,
                                         fontWeight: FontWeight.w600,
                                       ),
                                     ),
@@ -1730,29 +1757,6 @@ class _ComposerState extends State<_Composer> {
                                 _ContextButton(
                                   widget.context,
                                   onPressed: widget.onUsage,
-                                ),
-                                ValueListenableBuilder(
-                                  valueListenable: _controller,
-                                  builder: (context, value, _) {
-                                    final tooltip = enterSubmitsPrompt
-                                        ? 'Send (Enter)'
-                                        : 'Send';
-                                    const icon = Icon(Icons.arrow_upward);
-                                    return _uploading ||
-                                            value.text.trim().isEmpty &&
-                                                _files.isEmpty
-                                        ? IconButton.outlined(
-                                            style: outlined,
-                                            tooltip: tooltip,
-                                            onPressed: null,
-                                            icon: icon,
-                                          )
-                                        : IconButton.filled(
-                                            tooltip: tooltip,
-                                            onPressed: _submit,
-                                            icon: icon,
-                                          );
-                                  },
                                 ),
                               ],
                             ),
@@ -1820,7 +1824,7 @@ class _CommandList extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
         color: AppSurfaces.of(context).card,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(22),
         clipBehavior: Clip.antiAlias,
         child: ConstrainedBox(
           constraints: BoxConstraints(maxHeight: maxHeight),
@@ -1845,14 +1849,14 @@ class _CommandList extends StatelessWidget {
                         ),
                     ],
                   ),
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
                 subtitle: c.description.isEmpty
                     ? null
                     : Text(
                         c.description,
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
                 onTap: () => onPick(c),
@@ -1865,7 +1869,7 @@ class _CommandList extends StatelessWidget {
   }
 }
 
-/// A pill naming the agent's model and effort, e.g. "Opus 5.5 · High", that
+/// Quiet text naming the agent's model and effort, e.g. "Opus 5.5 · High", that
 /// opens the picker.
 class _ModelButton extends StatelessWidget {
   const _ModelButton({required this.label, required this.onPressed});
@@ -1881,7 +1885,7 @@ class _ModelButton extends StatelessWidget {
       message: 'Model and effort',
       child: TextButton(
         style: TextButton.styleFrom(
-          foregroundColor: scheme.onSurface,
+          foregroundColor: scheme.onSurfaceVariant,
           minimumSize: const Size(48, 48),
           padding: const EdgeInsets.symmetric(horizontal: 8),
         ),
@@ -1893,7 +1897,7 @@ class _ModelButton extends StatelessWidget {
               child: Text(
                 label,
                 style: theme.textTheme.labelMedium,
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
             ),
@@ -1928,7 +1932,7 @@ class _ContextButton extends StatelessWidget {
       tooltip: 'Context ${(used.fraction * 100).round()}% used',
       onPressed: onPressed,
       icon: SizedBox.square(
-        dimension: 22,
+        dimension: 18,
         child: CircularProgressIndicator(
           value: used.fraction,
           strokeWidth: 3,

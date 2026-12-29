@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/models/models.dart';
 import '../../providers/backend_providers.dart';
+import '../common.dart';
 import 'app_sheet.dart';
 
 /// Lets the owner pick the model and effort level an agent runs on, from
@@ -70,15 +71,8 @@ class _ModelSheetState extends ConsumerState<_ModelSheet> {
           .setAgentModel(agentId, model: model, effort: effort);
     }
 
-    Widget section(String title) => Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-      child: Text(
-        title,
-        style: theme.textTheme.titleSmall?.copyWith(
-          color: theme.colorScheme.onSurfaceVariant,
-        ),
-      ),
-    );
+    Widget section(String title) =>
+        SectionHeader(title, padding: const EdgeInsets.fromLTRB(20, 16, 20, 4));
 
     return SafeArea(
       top: false,
@@ -88,10 +82,10 @@ class _ModelSheetState extends ConsumerState<_ModelSheet> {
         children: [
           const SheetHeader(
             'Model and effort',
-            padding: EdgeInsets.fromLTRB(24, 0, 16, 0),
+            padding: EdgeInsets.fromLTRB(20, 0, 16, 0),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(24, 4, 24, 0),
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
             child: Text(
               agent.status == AgentStatus.running
                   ? agent.type == AgentType.claudeCode
@@ -106,7 +100,7 @@ class _ModelSheetState extends ConsumerState<_ModelSheet> {
           Flexible(
             child: ListView(
               shrinkWrap: true,
-              padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
+              padding: const EdgeInsets.only(bottom: 16),
               children: [
                 section('Model'),
                 if (models.isEmpty)
@@ -130,7 +124,9 @@ class _ModelSheetState extends ConsumerState<_ModelSheet> {
                             'server/config.json.',
                           ),
                   ),
-                for (final m in models)
+                for (final (i, m) in models.indexed) ...[
+                  if (i > 0)
+                    const Divider(height: 1, indent: 20, endIndent: 20),
                   ListTile(
                     selected: identical(m, selected),
                     leading: Icon(
@@ -140,14 +136,14 @@ class _ModelSheetState extends ConsumerState<_ModelSheet> {
                     ),
                     title: Text(
                       m.label,
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
                     subtitle: m.description.isEmpty
                         ? null
                         : Text(
                             m.description,
-                            maxLines: 2,
+                            maxLines: 3,
                             overflow: TextOverflow.ellipsis,
                           ),
                     onTap: () => pick(
@@ -155,10 +151,11 @@ class _ModelSheetState extends ConsumerState<_ModelSheet> {
                       m.efforts.isEmpty ? null : current().effort,
                     ),
                   ),
+                ],
                 if (efforts.isNotEmpty) ...[
                   section('Effort'),
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
                     child: Wrap(
                       spacing: 8,
                       runSpacing: 8,
@@ -173,7 +170,7 @@ class _ModelSheetState extends ConsumerState<_ModelSheet> {
                     ),
                   ),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                    padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
                     child: Text(
                       'Higher effort thinks longer and uses more of your '
                       'usage limits.',

@@ -3,9 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/models/models.dart';
 import '../../providers/backend_providers.dart';
-import '../../widgets/agent_card.dart';
+import '../../widgets/agent_tile.dart';
 import '../../widgets/common.dart';
-import '../../widgets/layout.dart';
 import '../../widgets/page.dart';
 import '../../widgets/status/status_visuals.dart';
 
@@ -27,6 +26,12 @@ class _AgentsScreenState extends ConsumerState<AgentsScreen> {
     AgentStatus.completed,
   ];
 
+  static const _groups = [
+    ('Needs attention', {AgentStatus.failed, AgentStatus.waiting}),
+    ('Running', {AgentStatus.running}),
+    ('Other', {AgentStatus.idle, AgentStatus.completed}),
+  ];
+
   AgentStatus? _filter;
 
   @override
@@ -36,7 +41,6 @@ class _AgentsScreenState extends ConsumerState<AgentsScreen> {
 
     return AppPage(
       title: 'Agents',
-      icon: Icons.smart_toy_outlined,
       slivers: agents == null
           ? [
               SliverFillRemaining(
@@ -92,17 +96,36 @@ class _AgentsScreenState extends ConsumerState<AgentsScreen> {
             ),
           ),
         )
+      else if (_filter != null)
+        SliverPadding(
+          padding: const EdgeInsets.only(top: 8),
+          sliver: SliverToBoxAdapter(child: _block(shown)),
+        )
       else
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: ResponsiveGrid(
-              children: [for (final agent in shown) AgentCard(agent)],
-            ),
+        for (final (title, statuses) in _groups)
+          ..._section(
+            title,
+            shown.where((a) => statuses.contains(a.status)).toList(),
           ),
-        ),
     ];
   }
+
+  List<Widget> _section(String title, List<Agent> agents) => [
+    if (agents.isNotEmpty) ...[
+      SliverToBoxAdapter(child: SectionHeader(title, count: agents.length)),
+      SliverToBoxAdapter(child: _block(agents)),
+    ],
+  ];
+
+  Widget _block(List<Agent> agents) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 16),
+    child: GroupedBlock(
+      grid: true,
+      children: [
+        for (final agent in agents) AgentTile(agent, key: ValueKey(agent.id)),
+      ],
+    ),
+  );
 }
 
 class _FilterChip extends StatelessWidget {

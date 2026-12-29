@@ -8,14 +8,14 @@ description: Add a new screen to the app — either a bottom-nav tab or a full-s
 Read `lib/app/router.dart` and `lib/app/shell_scaffold.dart` first.
 
 ## 1. Decide the kind of screen
-- **Tab:** a top-level area that appears in the bottom nav. There are 5 tabs today and Material recommends at most 5. Before adding a sixth, ask the user whether an existing tab should link to the new screen instead.
+- **Tab:** a top-level area that appears in the bottom nav. Phones show 4 text-only tabs, which is about what fits at 360dp. Before adding a fifth, ask the user whether an existing tab should link to the new screen instead.
 - **Detail route:** a screen for a single entity, or a focused task such as a chat. It sits at the top level on the root navigator and covers the nav bar.
 
 ## 2. Create the screen
 - Put it at `lib/features/<area>/<name>_screen.dart`, as a `ConsumerWidget` or `ConsumerStatefulWidget`.
 - A detail screen takes its id through the constructor (`required String fooId`).
 - Read data through providers in `lib/providers/backend_providers.dart`. If you need a new derived view, add a provider there rather than filtering inside `build`.
-- Use the shared widgets: `SectionHeader`, `EmptyState`, `AsyncValueView`, `StatTile`, `InfoChip`, the cards, and the status widgets.
+- Use the shared widgets: `SectionHeader`, `EmptyState`, `AsyncValueView`, `StatTile`, `InfoChip`, `GroupedBlock` with the `AgentTile`/`ProjectTile`/`TaskTile` rows, and the status widgets. Build the screen on `AppPage`.
 - Handle an unknown id with an `EmptyState`, and show a loading state while the streams haven't emitted yet.
 - Follow the UI rules in AGENTS.md: mobile first, `SafeArea`, flexible text in rows, bottom sheets for actions.
 
@@ -23,7 +23,7 @@ Read `lib/app/router.dart` and `lib/app/shell_scaffold.dart` first.
 - Add a path constant or builder to `AppRoutes`:
   - a tab: `static const foo = '/foo';`
   - a detail route: `static String foo(String id) => '/foo/$id';`
-- For a tab, add a `_tab(...)` branch in `routerProvider` and a `NavigationDestination` in `ShellScaffold._destinations`, in the same order.
+- For a tab, add a `_tab(...)` branch in `routerProvider` and an entry in `ShellScaffold._destinations`, in the same order. Settings stays last, because phones leave it out of the tab bar (`_settingsIndex`).
 - For a detail route, add a top-level `GoRoute(path: '/foo/:id', ...)` next to the existing `/project/:id` and `/agent/:id`.
 - Navigate with `context.push(AppRoutes.foo(id))` for details or `context.go(AppRoutes.foo)` for tabs.
 
