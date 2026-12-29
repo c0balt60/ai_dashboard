@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/models/models.dart';
 import '../../providers/backend_providers.dart';
 import '../../widgets/common.dart';
-import '../../widgets/layout.dart';
 import '../../widgets/page.dart';
 import '../../widgets/project_tile.dart';
 
@@ -29,10 +28,24 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
       title: 'Projects',
       slivers: [
         SliverToBoxAdapter(
-          child: _ScopeTabs(
-            activeOnly: _activeOnly,
-            activeCount: activeIds.length,
-            onChanged: (activeOnly) => setState(() => _activeOnly = activeOnly),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+            child: Row(
+              children: [
+                ChoiceChip(
+                  label: const Text('All'),
+                  selected: !_activeOnly,
+                  onSelected: (_) => setState(() => _activeOnly = false),
+                ),
+                const SizedBox(width: 8),
+                ChoiceChip(
+                  label: Text('Active · ${activeIds.length}'),
+                  selected: _activeOnly,
+                  onSelected: (_) => setState(() => _activeOnly = true),
+                ),
+              ],
+            ),
           ),
         ),
         SliverToBoxAdapter(
@@ -50,87 +63,6 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// Large "All / Active · N" text tabs in place of filter chips.
-class _ScopeTabs extends StatelessWidget {
-  const _ScopeTabs({
-    required this.activeOnly,
-    required this.activeCount,
-    required this.onChanged,
-  });
-
-  final bool activeOnly;
-  final int activeCount;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      child: Row(
-        children: [
-          Flexible(
-            child: _ScopeTab(
-              label: 'All',
-              selected: !activeOnly,
-              onTap: () => onChanged(false),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Flexible(
-            child: _ScopeTab(
-              label: 'Active · $activeCount',
-              selected: activeOnly,
-              onTap: () => onChanged(true),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ScopeTab extends StatelessWidget {
-  const _ScopeTab({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final style = theme.textTheme.titleLarge?.copyWith(
-      fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
-      color: selected ? scheme.onSurface : scheme.onSurfaceVariant,
-    );
-
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-            child: AnimatedDefaultTextStyle(
-              duration: const Duration(milliseconds: 180),
-              style: style ?? const TextStyle(),
-              child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }
@@ -168,21 +100,22 @@ class _ProjectList extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (activeOnly)
-          const SizedBox(height: 12)
+          const SizedBox(height: 8)
         else if (active.isNotEmpty)
           SectionHeader('Running agents', count: active.length),
-        if (active.isNotEmpty) _grid(active),
+        if (active.isNotEmpty) _block(active),
         if (!activeOnly && other.isNotEmpty) ...[
           SectionHeader('Other projects', count: other.length),
-          _grid(other),
+          _block(other),
         ],
       ],
     );
   }
 
-  Widget _grid(List<Project> projects) => Padding(
+  Widget _block(List<Project> projects) => Padding(
     padding: const EdgeInsets.symmetric(horizontal: 16),
-    child: ResponsiveGrid(
+    child: GroupedBlock(
+      grid: true,
       children: [
         for (final project in projects)
           ProjectTile(project, key: ValueKey(project.id)),
