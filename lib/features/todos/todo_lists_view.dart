@@ -8,7 +8,6 @@ import '../../data/models/models.dart';
 import '../../providers/backend_providers.dart';
 import '../../utils/time_format.dart';
 import '../../widgets/common.dart';
-import '../../widgets/layout.dart';
 
 /// "My lists" view of the Tasks tab: the user's own to-do lists with their
 /// progress, timeline and what is due next. It does not scroll by itself; the
@@ -31,8 +30,9 @@ class TodoListsView extends ConsumerWidget {
         }
         return Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: ResponsiveGrid(
-            children: [for (final list in lists) _TodoListCard(list)],
+          child: GroupedBlock(
+            grid: true,
+            children: [for (final list in lists) _TodoListRow(list)],
           ),
         );
       },
@@ -40,8 +40,8 @@ class TodoListsView extends ConsumerWidget {
   }
 }
 
-class _TodoListCard extends StatelessWidget {
-  const _TodoListCard(this.list);
+class _TodoListRow extends StatelessWidget {
+  const _TodoListRow(this.list);
 
   final TodoList list;
 
@@ -62,65 +62,64 @@ class _TodoListCard extends StatelessWidget {
       color: theme.colorScheme.onSurfaceVariant,
     );
 
-    return Card(
-      child: InkWell(
-        onTap: () => context.push(AppRoutes.todoList(list.id)),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(Icons.checklist, color: theme.colorScheme.primary),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      list.title,
-                      style: theme.textTheme.titleMedium,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+    return InkWell(
+      onTap: () => context.push(AppRoutes.todoList(list.id)),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.checklist, color: theme.colorScheme.primary),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    list.title,
+                    style: theme.textTheme.titleMedium,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  const SizedBox(width: 8),
-                  Text('$done/$total', style: theme.textTheme.labelLarge),
+                ),
+                const SizedBox(width: 8),
+                Text('$done/$total', style: theme.textTheme.labelLarge),
+              ],
+            ),
+            const SizedBox(height: 10),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: total == 0 ? 0 : done / total,
+                minHeight: 6,
+                color: colors.completed,
+              ),
+            ),
+            if (next != null) ...[
+              const SizedBox(height: 10),
+              Text(
+                'Next: ${next.title} · ${dueLabel(next.dueDate!)}',
+                style: muted,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+            if (range != null || overdue > 0) ...[
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  if (range != null) InfoChip(range, icon: Icons.date_range),
+                  if (overdue > 0)
+                    InfoChip(
+                      '$overdue overdue',
+                      icon: Icons.event_busy,
+                      color: colors.failed,
+                    ),
                 ],
               ),
-              const SizedBox(height: 10),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(
-                  value: total == 0 ? 0 : done / total,
-                  minHeight: 6,
-                  color: colors.completed,
-                ),
-              ),
-              if (next != null) ...[
-                const SizedBox(height: 10),
-                Text(
-                  'Next: ${next.title} · ${dueLabel(next.dueDate!)}',
-                  style: muted,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
-              if (range != null || overdue > 0) ...[
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    if (range != null) InfoChip(range, icon: Icons.date_range),
-                    if (overdue > 0)
-                      InfoChip(
-                        '$overdue overdue',
-                        icon: Icons.event_busy,
-                        color: colors.failed,
-                      ),
-                  ],
-                ),
-              ],
             ],
-          ),
+          ],
         ),
       ),
     );

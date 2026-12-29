@@ -62,7 +62,7 @@ class _TodoListSheetState extends ConsumerState<_TodoListSheet> {
       child: SafeArea(
         top: false,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
@@ -77,7 +77,7 @@ class _TodoListSheetState extends ConsumerState<_TodoListSheet> {
                 decoration: const InputDecoration(
                   labelText: 'List name',
                   hintText: 'e.g. v1.2 release',
-                  prefixIcon: Icon(Icons.checklist),
+                  hintMaxLines: 2,
                 ),
                 onChanged: (_) => setState(() {}),
                 onSubmitted: (_) => _save(),

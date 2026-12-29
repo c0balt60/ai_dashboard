@@ -10,6 +10,7 @@ import '../../providers/backend_providers.dart';
 import '../../widgets/attachments.dart';
 import '../../widgets/common.dart';
 import '../../widgets/layout.dart';
+import '../../widgets/page.dart';
 import '../../widgets/prompt_bar.dart';
 import '../../widgets/status/agent_avatar.dart';
 import '../../widgets/status/status_badge.dart';
@@ -137,7 +138,6 @@ class _NewTaskScreenState extends ConsumerState<NewTaskScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final projectsAsync = ref.watch(projectsProvider);
     final projects = projectsAsync.value ?? const <Project>[];
     final agents = ref.watch(agentsProvider).value ?? const <Agent>[];
@@ -145,67 +145,60 @@ class _NewTaskScreenState extends ConsumerState<NewTaskScreen> {
     final agent = agents.where((a) => a.id == _agentId).firstOrNull;
     final outcome = (agent == null ? TaskState.backlog : TaskState.waiting)
         .visual(context);
-    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final media = MediaQuery.of(context);
+    final keyboard = media.viewInsets.bottom;
+    final visibleHeight = media.size.height - keyboard;
+    final toolbar = math.max(56.0, media.textScaler.scale(20) * 1.4 + 16);
+    final condensed = keyboard > 0 || visibleHeight < 600;
 
-    return Scaffold(
-      appBar: AppBar(
-        centerTitle: true,
-        title: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const AiOrb(size: 26),
-            const SizedBox(width: 10),
-            Flexible(
-              child: Text(
-                'New task',
-                style: theme.textTheme.titleLarge,
-                overflow: TextOverflow.ellipsis,
-              ),
+    return AppPage(
+      title: 'New task',
+      slivers: [
+        if (projectsAsync.value == null)
+          SliverToBoxAdapter(
+            child: AsyncValueView(
+              projectsAsync,
+              data: (_) => const SizedBox.shrink(),
             ),
-          ],
-        ),
-        actions: [StatusBadge(outcome), const SizedBox(width: 12)],
-      ),
-      body: SafeArea(
-        top: false,
-        bottom: false,
-        child: Column(
-          children: [
-            Expanded(
-              child: projectsAsync.value == null
-                  ? AsyncValueView(
-                      projectsAsync,
-                      data: (_) => const SizedBox.shrink(),
-                    )
-                  : _Intro(
-                      hasProjects: projects.isNotEmpty,
-                      agent: agent,
-                      fromTodo: widget.todo != null,
-                    ),
-            ),
-            _Composer(
-              controller: _description,
-              notesController: _notes,
-              focusNode: _focus,
-              projects: projects,
-              agents: agents,
-              project: project,
+          )
+        else
+          SliverToBoxAdapter(
+            child: _Intro(
+              hasProjects: projects.isNotEmpty,
               agent: agent,
-              onProject: (id) => setState(() => _projectId = id),
-              onAgent: (id) => setState(() => _agentId = id),
-              files: _files,
-              onAttach: (files) => setState(() => _files.addAll(files)),
-              onRemoveFile: (i) => setState(() => _files.removeAt(i)),
-              templates: _templates,
-              showChips: !keyboardOpen,
-              canCreate: project != null && !_submitting,
-              submitting: _submitting,
-              onTemplate: _fill,
-              onSuggest: _suggest,
-              onCreate: _create,
+              outcome: outcome,
+              fromTodo: widget.todo != null,
             ),
-          ],
+          ),
+      ],
+      bottomBar: _Composer(
+        // A tall header needs its share of the page too.
+        maxHeight: math.max(
+          0,
+          math.min(
+            visibleHeight - media.padding.vertical - toolbar,
+            condensed ? double.infinity : visibleHeight * 0.55,
+          ),
         ),
+        controller: _description,
+        notesController: _notes,
+        focusNode: _focus,
+        projects: projects,
+        agents: agents,
+        project: project,
+        agent: agent,
+        onProject: (id) => setState(() => _projectId = id),
+        onAgent: (id) => setState(() => _agentId = id),
+        files: _files,
+        onAttach: (files) => setState(() => _files.addAll(files)),
+        onRemoveFile: (i) => setState(() => _files.removeAt(i)),
+        templates: _templates,
+        showChips: keyboard == 0,
+        canCreate: project != null && !_submitting,
+        submitting: _submitting,
+        onTemplate: _fill,
+        onSuggest: _suggest,
+        onCreate: _create,
       ),
     );
   }
@@ -216,11 +209,13 @@ class _Intro extends StatelessWidget {
   const _Intro({
     required this.hasProjects,
     required this.agent,
+    required this.outcome,
     required this.fromTodo,
   });
 
   final bool hasProjects;
   final Agent? agent;
+  final StatusVisual outcome;
   final bool fromTodo;
 
   @override
@@ -230,15 +225,25 @@ class _Intro extends StatelessWidget {
       color: theme.colorScheme.onSurfaceVariant,
     );
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final column = math.min(constraints.maxWidth, _maxWidth);
-        final side = 24 + (constraints.maxWidth - column) / 2;
-        return ListView(
-          padding: EdgeInsets.fromLTRB(side, 32, side, 16),
+    return ContentWidth(
+      maxWidth: _maxWidth,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            const Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: AiOrb(),
+            ),
+            const SizedBox(height: 16),
             const PromptGreeting('What should your agents work on next?'),
             const SizedBox(height: 16),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: StatusBadge(outcome),
+            ),
+            const SizedBox(height: 8),
             Text(
               !hasProjects
                   ? 'Add a project folder on your PC first.'
@@ -258,8 +263,8 @@ class _Intro extends StatelessWidget {
               ),
             ],
           ],
-        );
-      },
+        ),
+      ),
     );
   }
 }
@@ -294,7 +299,7 @@ class _PickerButton extends StatelessWidget {
                 ? scheme.surfaceContainerHighest
                 : scheme.surfaceContainerHigh,
             padding: const EdgeInsets.only(left: 10, right: 6),
-            minimumSize: const Size(0, 40),
+            minimumSize: const Size(0, 48),
           ),
           onPressed: () =>
               controller.isOpen ? controller.close() : controller.open(),
@@ -306,7 +311,7 @@ class _PickerButton extends StatelessWidget {
               Flexible(
                 child: Text(
                   label,
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.labelLarge,
                 ),
@@ -346,6 +351,7 @@ class _MenuHeader extends StatelessWidget {
 /// agent pickers and the Create button.
 class _Composer extends StatelessWidget {
   const _Composer({
+    required this.maxHeight,
     required this.controller,
     required this.notesController,
     required this.focusNode,
@@ -367,6 +373,7 @@ class _Composer extends StatelessWidget {
     required this.onCreate,
   });
 
+  final double maxHeight;
   final TextEditingController controller;
   final TextEditingController notesController;
   final FocusNode focusNode;
@@ -444,13 +451,18 @@ class _Composer extends StatelessWidget {
       ],
     );
 
+    // Room kept for the picker row, so that only the fields scroll. When even
+    // that doesn't fit (landscape with the keyboard), everything scrolls.
+    final reserved = 56 + MediaQuery.textScalerOf(context).scale(48);
+
     return FileDropTarget(
       onFiles: onAttach,
-      child: SafeArea(
-        top: false,
-        child: ContentWidth(
-          maxWidth: _maxWidth,
-          child: Padding(
+      child: ContentWidth(
+        maxWidth: _maxWidth,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: maxHeight),
+          child: SingleChildScrollView(
+            reverse: true,
             padding: const EdgeInsets.only(top: 4, bottom: 12),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -492,65 +504,87 @@ class _Composer extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        if (files.isNotEmpty)
-                          PendingAttachments(files, onRemove: onRemoveFile),
-                        TextField(
-                          controller: controller,
-                          focusNode: focusNode,
-                          minLines: 2,
-                          maxLines: 6,
-                          keyboardType: TextInputType.multiline,
-                          textCapitalization: TextCapitalization.sentences,
-                          style: theme.textTheme.bodyLarge,
-                          decoration: const InputDecoration(
-                            hintText: 'Describe the task…',
-                            border: InputBorder.none,
-                            enabledBorder: InputBorder.none,
-                            focusedBorder: InputBorder.none,
-                            filled: false,
-                            contentPadding: EdgeInsets.fromLTRB(12, 12, 12, 8),
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxHeight: math.max(96, maxHeight - reserved),
                           ),
-                        ),
-                        TextField(
-                          controller: notesController,
-                          minLines: 1,
-                          maxLines: 4,
-                          keyboardType: TextInputType.multiline,
-                          textCapitalization: TextCapitalization.sentences,
-                          style: theme.textTheme.bodyMedium,
-                          decoration: InputDecoration(
-                            hintText: 'Notes for the agent (optional)',
-                            prefixIcon: Icon(
-                              Icons.notes,
-                              size: 18,
-                              color: scheme.onSurfaceVariant,
-                            ),
-                            prefixIconConstraints: const BoxConstraints(
-                              minWidth: 36,
-                              minHeight: 36,
-                            ),
-                            suffixIcon: AttachButton(onFiles: onAttach),
-                            border: InputBorder.none,
-                            enabledBorder: InputBorder.none,
-                            focusedBorder: InputBorder.none,
-                            filled: false,
-                            contentPadding: const EdgeInsets.fromLTRB(
-                              0,
-                              8,
-                              12,
-                              8,
+                          child: SingleChildScrollView(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                if (files.isNotEmpty)
+                                  PendingAttachments(
+                                    files,
+                                    onRemove: onRemoveFile,
+                                  ),
+                                TextField(
+                                  controller: controller,
+                                  focusNode: focusNode,
+                                  minLines: 2,
+                                  maxLines: 6,
+                                  keyboardType: TextInputType.multiline,
+                                  textCapitalization:
+                                      TextCapitalization.sentences,
+                                  style: theme.textTheme.bodyLarge,
+                                  decoration: const InputDecoration(
+                                    hintText: 'Describe the task…',
+                                    hintMaxLines: 3,
+                                    border: InputBorder.none,
+                                    enabledBorder: InputBorder.none,
+                                    focusedBorder: InputBorder.none,
+                                    filled: false,
+                                    contentPadding: EdgeInsets.fromLTRB(
+                                      12,
+                                      12,
+                                      12,
+                                      8,
+                                    ),
+                                  ),
+                                ),
+                                TextField(
+                                  controller: notesController,
+                                  minLines: 1,
+                                  maxLines: 4,
+                                  keyboardType: TextInputType.multiline,
+                                  textCapitalization:
+                                      TextCapitalization.sentences,
+                                  style: theme.textTheme.bodyMedium,
+                                  decoration: InputDecoration(
+                                    hintText: 'Notes for the agent (optional)',
+                                    hintMaxLines: 3,
+                                    prefixIcon: Icon(
+                                      Icons.notes,
+                                      size: 18,
+                                      color: scheme.onSurfaceVariant,
+                                    ),
+                                    prefixIconConstraints: const BoxConstraints(
+                                      minWidth: 36,
+                                      minHeight: 36,
+                                    ),
+                                    suffixIcon: AttachButton(onFiles: onAttach),
+                                    border: InputBorder.none,
+                                    enabledBorder: InputBorder.none,
+                                    focusedBorder: InputBorder.none,
+                                    filled: false,
+                                    contentPadding: const EdgeInsets.fromLTRB(
+                                      0,
+                                      8,
+                                      12,
+                                      8,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ),
                         Row(
                           children: [
                             Expanded(
-                              child: Row(
-                                children: [
-                                  Flexible(child: projectPicker),
-                                  const SizedBox(width: 6),
-                                  Flexible(child: agentPicker),
-                                ],
+                              child: Wrap(
+                                spacing: 6,
+                                runSpacing: 6,
+                                children: [projectPicker, agentPicker],
                               ),
                             ),
                             const SizedBox(width: 8),
