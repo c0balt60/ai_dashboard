@@ -11,13 +11,12 @@ import 'status/status_badge.dart';
 import 'status/status_visuals.dart';
 
 /// Row for an agent, for use in a `GroupedBlock`: avatar, status, project/folder and current
-/// activity. Tapping opens the agent chat unless [onTap] is given: its chat
+/// activity. Tapping opens the agent chat: its chat
 /// for [projectId] when set, otherwise its latest chat.
 class AgentTile extends ConsumerWidget {
-  const AgentTile(this.agent, {super.key, this.onTap, this.projectId});
+  const AgentTile(this.agent, {super.key, this.projectId});
 
   final Agent agent;
-  final VoidCallback? onTap;
   final String? projectId;
 
   @override
@@ -35,9 +34,8 @@ class AgentTile extends ConsumerWidget {
     );
 
     return InkWell(
-      onTap:
-          onTap ??
-          () => context.push(AppRoutes.agent(agent.id, projectId: projectId)),
+      onTap: () =>
+          context.push(AppRoutes.agent(agent.id, projectId: projectId)),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
         child: Row(

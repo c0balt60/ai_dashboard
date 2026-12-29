@@ -149,8 +149,6 @@ class SuggestionPill extends StatelessWidget {
     required this.leading,
     required this.label,
     required this.onTap,
-    this.caption,
-    this.selected,
   });
 
   /// Shorthand for a pill led by an emoji.
@@ -159,8 +157,6 @@ class SuggestionPill extends StatelessWidget {
     Key? key,
     required String label,
     required VoidCallback onTap,
-    String? caption,
-    bool? selected,
   }) : this(
          key: key,
          leading: ExcludeSemantics(
@@ -168,31 +164,24 @@ class SuggestionPill extends StatelessWidget {
          ),
          label: label,
          onTap: onTap,
-         caption: caption,
-         selected: selected,
        );
 
   final Widget leading;
   final String label;
-  final String? caption;
   final VoidCallback onTap;
-  final bool? selected;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final on = selected ?? false;
-    final foreground = on ? scheme.onInverseSurface : scheme.onSurface;
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(28),
-      side: on ? BorderSide.none : BorderSide(color: scheme.outlineVariant),
+      side: BorderSide(color: scheme.outlineVariant),
     );
     return Semantics(
       button: true,
-      selected: selected,
       child: Material(
-        color: on ? scheme.inverseSurface : AppSurfaces.of(context).card,
+        color: AppSurfaces.of(context).card,
         shape: shape,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -208,23 +197,7 @@ class SuggestionPill extends StatelessWidget {
                   leading,
                   const SizedBox(width: 12),
                   Flexible(
-                    child: Text.rich(
-                      TextSpan(
-                        text: label,
-                        children: [
-                          if (caption != null)
-                            TextSpan(
-                              text: ' · $caption',
-                              style: TextStyle(
-                                color: foreground.withValues(alpha: 0.7),
-                              ),
-                            ),
-                        ],
-                      ),
-                      style: theme.textTheme.bodyLarge?.copyWith(
-                        color: foreground,
-                      ),
-                    ),
+                    child: Text(label, style: theme.textTheme.bodyLarge),
                   ),
                 ],
               ),

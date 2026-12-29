@@ -73,14 +73,12 @@ class AttachButton extends StatelessWidget {
   const AttachButton({
     super.key,
     required this.onFiles,
-    this.style,
     this.icon = Icons.attach_file,
     this.tooltip = 'Attach files',
     this.extraItems = const [],
   });
 
   final ValueChanged<List<FileUpload>> onFiles;
-  final ButtonStyle? style;
   final IconData icon;
   final String tooltip;
   final List<Widget> extraItems;
@@ -100,12 +98,8 @@ class AttachButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget button(VoidCallback onPressed) => IconButton(
-      style: style,
-      tooltip: tooltip,
-      onPressed: onPressed,
-      icon: Icon(icon),
-    );
+    Widget button(VoidCallback onPressed) =>
+        IconButton(tooltip: tooltip, onPressed: onPressed, icon: Icon(icon));
     if (!_hasCamera && extraItems.isEmpty) {
       return button(() => _add(context, _pickFiles));
     }

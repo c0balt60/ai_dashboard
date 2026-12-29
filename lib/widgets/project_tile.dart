@@ -10,12 +10,11 @@ import 'status/agent_avatar.dart';
 import 'status/status_visuals.dart';
 
 /// Row for a project, for use in a `GroupedBlock`: its agents, branch and latest test result.
-/// Tapping opens the project dashboard unless [onTap] is given.
+/// Tapping opens the project dashboard.
 class ProjectTile extends ConsumerWidget {
-  const ProjectTile(this.project, {super.key, this.onTap});
+  const ProjectTile(this.project, {super.key});
 
   final Project project;
-  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -29,7 +28,7 @@ class ProjectTile extends ConsumerWidget {
     );
 
     return InkWell(
-      onTap: onTap ?? () => context.push(AppRoutes.project(project.id)),
+      onTap: () => context.push(AppRoutes.project(project.id)),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
         child: Row(

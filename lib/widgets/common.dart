@@ -39,6 +39,7 @@ class SectionHeader extends StatelessWidget {
                     style: theme.textTheme.titleSmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
@@ -244,7 +245,7 @@ class InfoChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -263,6 +264,7 @@ class InfoChip extends StatelessWidget {
               style: color == null
                   ? theme.textTheme.labelSmall
                   : theme.textTheme.labelSmall?.copyWith(color: color),
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
           ),

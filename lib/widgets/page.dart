@@ -44,6 +44,8 @@ class AppPage extends StatelessWidget {
     final bottomInset = bottomBar == null
         ? MediaQuery.paddingOf(context).bottom
         : 0.0;
+    // Read above the Scaffold, which hides the keyboard from its body.
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     final clearance = floatingActionButton == null
         ? 24.0
         : 56 + MediaQuery.textScalerOf(context).scale(40);
@@ -57,6 +59,7 @@ class AppPage extends StatelessWidget {
               subtitle: subtitle,
               actions: actions,
               onBack: onBack,
+              condensed: keyboardOpen,
             ),
             SliverPadding(
               padding: EdgeInsets.symmetric(
@@ -96,9 +99,9 @@ class AppPage extends StatelessWidget {
 
 /// Pinned sliver header. Expanded, the title is large and centered with the
 /// buttons below it, closer to the thumb; scrolled, only the toolbar is left
-/// with a small title. Desktop windows and landscape phones have no height to
-/// spare, so they always get the toolbar. Also works as the first header of a
-/// [NestedScrollView].
+/// with a small title. Desktop windows and landscape phones have no height
+/// to spare, so they always get the toolbar. In a [NestedScrollView] it has to be the
+/// only header, inside a [SliverOverlapAbsorber].
 class CollapsingHeader extends StatelessWidget {
   const CollapsingHeader({
     super.key,
@@ -106,6 +109,8 @@ class CollapsingHeader extends StatelessWidget {
     this.subtitle,
     this.actions = const [],
     this.onBack,
+    this.condensed = false,
+    this.tabs,
   });
 
   final String title;
@@ -119,6 +124,12 @@ class CollapsingHeader extends StatelessWidget {
   /// without it.
   final VoidCallback? onBack;
 
+  /// Shows only the toolbar whatever the window size.
+  final bool condensed;
+
+  /// Sub-tabs pinned below the toolbar.
+  final TabBar? tabs;
+
   static const _minExpandedWindow = 600.0;
 
   @override
@@ -127,7 +138,9 @@ class CollapsingHeader extends StatelessWidget {
     final height = MediaQuery.sizeOf(context).height;
     final toolbar = math.max(56.0, scaler.scale(20) * 1.4 + 16);
     final condensed =
-        Breakpoints.isDesktop(context) || height < _minExpandedWindow;
+        this.condensed ||
+        Breakpoints.isDesktop(context) ||
+        height < _minExpandedWindow;
     // Room for a two-line title at any text size.
     final expanded = condensed
         ? 0.0
@@ -150,6 +163,7 @@ class CollapsingHeader extends StatelessWidget {
                 : null),
         toolbar: toolbar,
         expanded: expanded,
+        tabs: tabs,
       ),
     );
   }
@@ -163,6 +177,7 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
     required this.onBack,
     required this.toolbar,
     required this.expanded,
+    required this.tabs,
   });
 
   final String title;
@@ -171,12 +186,15 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
   final VoidCallback? onBack;
   final double toolbar;
   final double expanded;
+  final TabBar? tabs;
+
+  double get _tabsHeight => tabs?.preferredSize.height ?? 0;
 
   @override
-  double get minExtent => toolbar;
+  double get minExtent => toolbar + _tabsHeight;
 
   @override
-  double get maxExtent => toolbar + expanded;
+  double get maxExtent => minExtent + expanded;
 
   // Actions are rebuilt widgets, so there is nothing cheaper to compare.
   @override
@@ -204,7 +222,7 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
               Positioned(
                 left: 24,
                 right: 24,
-                bottom: toolbar,
+                bottom: minExtent,
                 height: expanded,
                 child: Opacity(
                   opacity: large,
@@ -238,7 +256,7 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
             Positioned(
               left: 0,
               right: 0,
-              bottom: 0,
+              bottom: _tabsHeight,
               height: toolbar,
               child: LayoutBuilder(
                 builder: (context, constraints) => Padding(
@@ -271,6 +289,14 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
                 ),
               ),
             ),
+            if (tabs != null)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: _tabsHeight,
+                child: ContentWidth(child: tabs!),
+              ),
           ],
         ),
       ),
