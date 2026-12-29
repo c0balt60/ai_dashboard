@@ -32,11 +32,8 @@ class _ThinkingBubbleState extends State<ThinkingBubble> {
     final count = '${steps.length} step${steps.length == 1 ? '' : 's'}';
 
     return Material(
-      color: Colors.transparent,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(color: scheme.outlineVariant),
-      ),
+      color: AppSurfaces.of(context).card,
+      borderRadius: BorderRadius.circular(22),
       clipBehavior: Clip.antiAlias,
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -81,7 +78,7 @@ class _ThinkingBubbleState extends State<ThinkingBubble> {
                               style: theme.textTheme.labelLarge?.copyWith(
                                 color: muted,
                               ),
-                              maxLines: 1,
+                              maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                             ),
                             if (widget.live && !_expanded && steps.isNotEmpty)
@@ -90,7 +87,7 @@ class _ThinkingBubbleState extends State<ThinkingBubble> {
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   color: muted,
                                 ),
-                                maxLines: 1,
+                                maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                               ),
                           ],
@@ -152,9 +149,9 @@ class _ThinkingBubbleState extends State<ThinkingBubble> {
 }
 
 /// The questions an agent asked, laid out the way Claude Code asks them: one
-/// question at a time with a tab per question, numbered options (several
-/// when it allows it), an "Other" choice for an answer in the owner's own
-/// words and a Submit button. Once answered it sums up the answers.
+/// question at a time with a tab per question, radio or checkbox options, an
+/// "Other" choice for an answer in the owner's own words and a full-width
+/// Submit button. Once answered it sums up the answers.
 class QuestionCard extends ConsumerStatefulWidget {
   const QuestionCard({super.key, required this.chatId, required this.message});
 
@@ -248,7 +245,7 @@ class _QuestionCardState extends ConsumerState<QuestionCard> {
 
     Widget card(List<Widget> children) => Material(
       color: surfaces.card,
-      borderRadius: BorderRadius.circular(24),
+      borderRadius: BorderRadius.circular(blockRadius),
       clipBehavior: Clip.antiAlias,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
@@ -267,7 +264,7 @@ class _QuestionCardState extends ConsumerState<QuestionCard> {
           child: Text(
             text,
             style: theme.textTheme.labelLarge?.copyWith(color: color),
-            maxLines: 1,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
           ),
         ),
@@ -304,18 +301,18 @@ class _QuestionCardState extends ConsumerState<QuestionCard> {
 
     Widget option(int index, String label, String description) {
       final selected = picked.contains(index);
-      return Padding(
-        padding: const EdgeInsets.only(top: 6),
+      final icon = q.multiSelect
+          ? (selected ? Icons.check_box : Icons.check_box_outline_blank)
+          : (selected
+                ? Icons.radio_button_checked
+                : Icons.radio_button_unchecked);
+      return Semantics(
+        selected: selected,
         child: Material(
           color: selected
               ? surfaces.tint(scheme.primary, theme.brightness)
               : Colors.transparent,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: BorderSide(
-              color: selected ? scheme.primary : scheme.outlineVariant,
-            ),
-          ),
+          borderRadius: BorderRadius.circular(16),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: _sending ? null : () => _pick(index),
@@ -323,30 +320,19 @@ class _QuestionCardState extends ConsumerState<QuestionCard> {
               constraints: const BoxConstraints(minHeight: 48),
               child: Padding(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
+                  horizontal: 8,
                   vertical: 10,
                 ),
                 child: Row(
                   children: [
-                    SizedBox(
-                      width: 28,
-                      child: q.multiSelect
-                          ? Icon(
-                              selected
-                                  ? Icons.check_box
-                                  : Icons.check_box_outline_blank,
-                              size: 20,
-                              color: selected ? scheme.primary : null,
-                            )
-                          : Text(
-                              '${index + 1}.',
-                              style: theme.textTheme.labelLarge?.copyWith(
-                                color: selected
-                                    ? scheme.primary
-                                    : scheme.onSurfaceVariant,
-                              ),
-                            ),
+                    Icon(
+                      icon,
+                      size: 22,
+                      color: selected
+                          ? scheme.primary
+                          : scheme.onSurfaceVariant,
                     ),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -367,8 +353,6 @@ class _QuestionCardState extends ConsumerState<QuestionCard> {
                         ],
                       ),
                     ),
-                    if (selected && !q.multiSelect)
-                      Icon(Icons.check, size: 20, color: scheme.primary),
                   ],
                 ),
               ),
@@ -404,6 +388,10 @@ class _QuestionCardState extends ConsumerState<QuestionCard> {
                             ? Icons.check_box
                             : Icons.check_box_outline_blank,
                         size: 18,
+                        color: i == _current ? scheme.onInverseSurface : null,
+                        semanticLabel: _answer(i).isNotEmpty
+                            ? 'Answered'
+                            : 'Not answered',
                       ),
                       showCheckmark: false,
                       label: Text(
@@ -443,30 +431,31 @@ class _QuestionCardState extends ConsumerState<QuestionCard> {
           ),
         ),
       const SizedBox(height: 10),
-      Row(
-        children: [
-          if (_current > 0)
-            TextButton(
-              onPressed: _sending ? null : () => setState(() => _current--),
-              child: const Text('Back'),
-            ),
-          const Spacer(),
-          if (!last)
-            OutlinedButton(
-              onPressed: _sending ? null : () => setState(() => _current++),
-              child: const Text('Next'),
-            ),
-          if (!last) const SizedBox(width: 8),
-          FilledButton(
-            onPressed: _complete && !_sending ? _submit : null,
-            child: _sending
-                ? const SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Text('Submit'),
-          ),
-        ],
+      if (questions.length > 1)
+        Row(
+          children: [
+            if (_current > 0)
+              TextButton(
+                onPressed: _sending ? null : () => setState(() => _current--),
+                child: const Text('Back'),
+              ),
+            const Spacer(),
+            if (!last)
+              OutlinedButton(
+                onPressed: _sending ? null : () => setState(() => _current++),
+                child: const Text('Next'),
+              ),
+          ],
+        ),
+      FilledButton(
+        style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+        onPressed: _complete && !_sending ? _submit : null,
+        child: _sending
+            ? const SizedBox.square(
+                dimension: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Text('Submit'),
       ),
     ]);
   }
