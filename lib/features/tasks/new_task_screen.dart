@@ -13,6 +13,7 @@ import '../../widgets/composer.dart';
 import '../../widgets/layout.dart';
 import '../../widgets/page.dart';
 import '../../widgets/prompt_bar.dart';
+import '../../widgets/sheets/app_sheet.dart';
 import '../../widgets/status/agent_avatar.dart';
 import '../../widgets/status/status_badge.dart';
 import '../../widgets/status/status_visuals.dart';
@@ -70,6 +71,23 @@ class _NewTaskScreenState extends ConsumerState<NewTaskScreen> {
     _notes.dispose();
     _focus.dispose();
     super.dispose();
+  }
+
+  bool get _hasDraft =>
+      _description.text.trim() != (widget.title ?? '').trim() ||
+      _notes.text.trim() != (widget.notes ?? '').trim() ||
+      _files.isNotEmpty;
+
+  Future<void> _confirmLeave() async {
+    // The page closes by itself once the task is created.
+    if (_submitting) return;
+    final leave = await confirmAction(
+      context,
+      title: 'Discard this task?',
+      message: 'What you wrote and attached is lost.',
+      action: 'Discard',
+    );
+    if (leave && mounted) context.pop();
   }
 
   Project? _selectedProject(List<Project> projects) =>
@@ -152,7 +170,7 @@ class _NewTaskScreenState extends ConsumerState<NewTaskScreen> {
     final toolbar = math.max(64.0, media.textScaler.scale(20) * 1.4 + 16);
     final condensed = keyboard > 0 || visibleHeight < 600;
 
-    return AppPage(
+    final page = AppPage(
       title: 'New task',
       slivers: [
         if (projectsAsync.value == null)
@@ -201,6 +219,17 @@ class _NewTaskScreenState extends ConsumerState<NewTaskScreen> {
         onSuggest: _suggest,
         onCreate: _create,
       ),
+    );
+    return ListenableBuilder(
+      listenable: Listenable.merge([_description, _notes]),
+      builder: (context, child) => PopScope(
+        canPop: !_hasDraft && !_submitting,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _confirmLeave();
+        },
+        child: child!,
+      ),
+      child: page,
     );
   }
 }
