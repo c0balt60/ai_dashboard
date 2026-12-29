@@ -89,29 +89,10 @@ class _SessionsScreenState extends ConsumerState<SessionsScreen> {
     if (agent == null) {
       throw BackendException('No agents are available on your PC.');
     }
-    if (agent.status == AgentStatus.running) {
-      throw BackendException(
-        '${agent.name} is still working. Pick another agent or wait.',
-      );
-    }
     final backend = ref.read(backendProvider);
-    // An agent that stopped to ask something is still in the middle of a turn.
-    if (ref.read(chatProvider(agent.activeChatId ?? '')) case final asking?
-        when agent.status == AgentStatus.waiting) {
-      final messages = await backend
-          .watchMessages(asking.id)
-          .first
-          .timeout(
-            const Duration(seconds: 8),
-            onTimeout: () =>
-                throw BackendException('Your PC is not answering. Try again.'),
-          );
-      if (messages.lastOrNull?.isOpenQuestion ?? false) {
-        throw BackendException(
-          '${agent.name} is waiting for your answer in "${_title(asking)}". '
-          'Answer it first or pick another agent.',
-        );
-      }
+    if (await _isMidTurn(agent)) {
+      await _queue(agent, projectId, text, files);
+      return;
     }
     final chat = await backend.createChat(agent.id, projectId: projectId);
     final sending = backend.sendPrompt(chat.id, text, files: files);
@@ -120,8 +101,77 @@ class _SessionsScreenState extends ConsumerState<SessionsScreen> {
     }
     // The composer gives the text and files back when this fails.
     await sending;
+    _resetTarget();
+  }
+
+  /// Whether [agent] can't take a prompt now: it is working, or it stopped in
+  /// the middle of a turn to ask something.
+  Future<bool> _isMidTurn(Agent agent) async {
+    if (agent.status == AgentStatus.running) return true;
+    final active = ref.read(chatProvider(agent.activeChatId ?? ''));
+    if (agent.status != AgentStatus.waiting || active == null) return false;
+    final messages = await ref
+        .read(backendProvider)
+        .watchMessages(active.id)
+        .first
+        .timeout(
+          const Duration(seconds: 8),
+          onTimeout: () =>
+              throw BackendException('Your PC is not answering. Try again.'),
+        );
+    return messages.lastOrNull?.isOpenQuestion ?? false;
+  }
+
+  /// Hands the prompt to a busy [agent] as a task, which gets a session of its
+  /// own once the agent is free. Tasks need a project and can't be commands.
+  Future<void> _queue(
+    Agent agent,
+    String? projectId,
+    String text,
+    List<FileUpload> files,
+  ) async {
+    if (projectId == null || text.startsWith('/')) {
+      throw BackendException(
+        projectId == null
+            ? '${agent.name} is busy. Pick a project to queue this, or '
+                  'another agent.'
+            : '${agent.name} is busy and commands can\'t be queued.',
+      );
+    }
+    final messenger = ScaffoldMessenger.of(context);
+    final router = GoRouter.of(context);
+    final firstLine = text.isEmpty ? files.first.name : text.split('\n').first;
+    final title = firstLine.characters.length > 80
+        ? '${firstLine.characters.take(79)}…'
+        : firstLine;
+    await ref
+        .read(backendProvider)
+        .createTask(
+          title,
+          projectId,
+          agentId: agent.id,
+          description: text == title ? '' : text,
+          files: files,
+        );
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('Queued. It starts when ${agent.name} is free.'),
+          persist: false,
+          action: SnackBarAction(
+            label: 'View',
+            onPressed: () => router.go(AppRoutes.tasks),
+          ),
+        ),
+      );
+    _resetTarget();
+  }
+
+  /// The next session starts from the defaults again, since the agent just
+  /// used is busy.
+  void _resetTarget() {
     if (!mounted) return;
-    // The picked agent is busy now, so the next session starts from defaults.
     setState(() {
       _pinned = null;
       _pickedAgent = null;
