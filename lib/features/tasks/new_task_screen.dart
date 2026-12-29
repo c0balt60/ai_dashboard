@@ -87,7 +87,8 @@ class _NewTaskScreenState extends ConsumerState<NewTaskScreen> {
       message: 'What you wrote and attached is lost.',
       action: 'Discard',
     );
-    if (leave && mounted) context.pop();
+    if (!leave || !mounted) return;
+    context.canPop() ? context.pop() : context.go(AppRoutes.tasks);
   }
 
   Project? _selectedProject(List<Project> projects) =>

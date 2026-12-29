@@ -310,7 +310,9 @@ void main() {
     await tester.tap(find.text('Cancel'));
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Half an idea'), findsOneWidget);
-    await back();
+    await tester.tap(find.byType(BackButton));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(find.text('Discard'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
