@@ -7,7 +7,7 @@ import '../../data/models/models.dart';
 import '../../providers/backend_providers.dart';
 import 'chat_markdown.dart';
 
-/// A collapsed bubble standing in for everything an agent did on its way to
+/// A collapsed row standing in for everything an agent did on its way to
 /// a reply: its reasoning, its remarks between tool calls and the tools it
 /// used. While [live] it shows the latest step; tapping it lists them all.
 class ThinkingBubble extends StatefulWidget {
@@ -29,121 +29,90 @@ class _ThinkingBubbleState extends State<ThinkingBubble> {
     final scheme = theme.colorScheme;
     final muted = scheme.onSurfaceVariant;
     final steps = widget.steps;
-    final count = '${steps.length} step${steps.length == 1 ? '' : 's'}';
+    final label = !widget.live
+        ? 'Worked through ${steps.length} step${steps.length == 1 ? '' : 's'}'
+        : steps.lastOrNull ?? 'Thinking…';
 
-    return Material(
-      color: AppSurfaces.of(context).card,
-      borderRadius: BorderRadius.circular(22),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Semantics(
-            button: true,
-            expanded: _expanded,
-            child: InkWell(
-              onTap: () => setState(() => _expanded = !_expanded),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 48),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
-                  child: Row(
-                    children: [
-                      SizedBox.square(
-                        dimension: 18,
-                        child: widget.live
-                            ? Padding(
-                                padding: const EdgeInsets.all(2),
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: scheme.primary,
-                                ),
-                              )
-                            : Icon(
-                                Icons.psychology_outlined,
-                                size: 18,
-                                color: muted,
-                              ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              widget.live
-                                  ? 'Thinking… · $count'
-                                  : 'Thought · $count',
-                              style: theme.textTheme.labelLarge?.copyWith(
-                                color: muted,
-                              ),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          button: true,
+          expanded: _expanded,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => setState(() => _expanded = !_expanded),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Row(
+                children: [
+                  SizedBox.square(
+                    dimension: 18,
+                    child: widget.live
+                        ? Padding(
+                            padding: const EdgeInsets.all(2),
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: scheme.primary,
+                              semanticsLabel: 'Thinking',
                             ),
-                            if (widget.live && !_expanded && steps.isNotEmpty)
-                              Text(
-                                steps.last,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: muted,
-                                ),
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                          ],
-                        ),
-                      ),
-                      AnimatedRotation(
-                        turns: _expanded ? 0.5 : 0,
-                        duration: const Duration(milliseconds: 200),
-                        child: Icon(Icons.expand_more, color: muted),
-                      ),
-                    ],
+                          )
+                        : Icon(
+                            Icons.psychology_outlined,
+                            size: 18,
+                            color: muted,
+                          ),
                   ),
-                ),
+                  const SizedBox(width: 10),
+                  Flexible(
+                    child: Text(
+                      label,
+                      style: theme.textTheme.bodyMedium?.copyWith(color: muted),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  AnimatedRotation(
+                    turns: _expanded ? 0.5 : 0,
+                    duration: const Duration(milliseconds: 200),
+                    child: Icon(Icons.expand_more, size: 20, color: muted),
+                  ),
+                ],
               ),
             ),
           ),
-          AnimatedSize(
-            duration: const Duration(milliseconds: 200),
-            curve: Curves.easeOut,
-            alignment: Alignment.topCenter,
-            child: !_expanded
-                ? const SizedBox(width: double.infinity)
-                : Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        for (final (i, step) in steps.indexed)
-                          Padding(
-                            padding: EdgeInsets.only(top: i == 0 ? 0 : 8),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Padding(
-                                  padding: const EdgeInsets.only(
-                                    top: 7,
-                                    left: 6,
-                                    right: 14,
-                                  ),
-                                  child: CircleAvatar(
-                                    radius: 3,
-                                    backgroundColor: scheme.outline,
-                                  ),
-                                ),
-                                Expanded(
-                                  child: ChatMarkdown(step, color: muted),
-                                ),
-                              ],
-                            ),
-                          ),
-                      ],
+        ),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOut,
+          alignment: Alignment.topCenter,
+          child: !_expanded
+              ? const SizedBox(width: double.infinity)
+              : Container(
+                  margin: const EdgeInsets.only(left: 8, bottom: 4),
+                  padding: const EdgeInsets.only(left: 18),
+                  decoration: BoxDecoration(
+                    border: Border(
+                      left: BorderSide(color: scheme.outlineVariant),
                     ),
                   ),
-          ),
-        ],
-      ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 8,
+                    children: [
+                      for (final step in steps)
+                        ChatMarkdown(
+                          step,
+                          color: muted,
+                          style: theme.textTheme.bodyMedium,
+                        ),
+                    ],
+                  ),
+                ),
+        ),
+      ],
     );
   }
 }
@@ -162,7 +131,18 @@ class QuestionCard extends ConsumerStatefulWidget {
   ConsumerState<QuestionCard> createState() => _QuestionCardState();
 }
 
-class _QuestionCardState extends ConsumerState<QuestionCard> {
+class _QuestionCardState extends ConsumerState<QuestionCard>
+    with AutomaticKeepAliveClientMixin {
+  /// Picks survive scrolling the card out of view.
+  @override
+  bool get wantKeepAlive => widget.message.isOpenQuestion;
+
+  @override
+  void didUpdateWidget(QuestionCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    updateKeepAlive();
+  }
+
   late final _picked = [for (final _ in widget.message.questions) <int>{}];
   late final _other = [
     for (final _ in widget.message.questions) TextEditingController(),
@@ -236,6 +216,7 @@ class _QuestionCardState extends ConsumerState<QuestionCard> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final surfaces = AppSurfaces.of(context);
@@ -243,10 +224,7 @@ class _QuestionCardState extends ConsumerState<QuestionCard> {
     final questions = message.questions;
     final answers = message.answers;
 
-    Widget card(List<Widget> children) => Material(
-      color: surfaces.card,
-      borderRadius: BorderRadius.circular(blockRadius),
-      clipBehavior: Clip.antiAlias,
+    Widget card(List<Widget> children) => Card(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
         child: Column(
@@ -369,7 +347,7 @@ class _QuestionCardState extends ConsumerState<QuestionCard> {
         questions.length == 1
             ? 'Question'
             : 'Question ${_current + 1} of ${questions.length}',
-        scheme.primary,
+        scheme.onSurfaceVariant,
       ),
       if (questions.length > 1)
         Padding(
